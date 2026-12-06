@@ -499,10 +499,36 @@ func swapProject(candidatePath, targetProject string) error {
 }
 
 func removeTransactionTree(path string) error {
+	removeErr := os.RemoveAll(path)
+	if removeErr == nil {
+		return nil
+	}
+
+	_, statErr := os.Lstat(path)
+	if errors.Is(statErr, os.ErrNotExist) {
+		return nil
+	}
+
+	permissionErr := makeTransactionTreeRemovable(path)
+
+	removeErr = os.RemoveAll(path)
+	if removeErr != nil {
+		return fmt.Errorf(
+			"failed to remove transaction tree: %w",
+			errors.Join(removeErr, permissionErr),
+		)
+	}
+
+	return nil
+}
+
+func makeTransactionTreeRemovable(path string) error {
 	root, err := os.OpenRoot(path)
 	if err != nil {
 		return fmt.Errorf("failed to open transaction tree for cleanup: %w", err)
 	}
+
+	var chmodErrors []error
 
 	walkErr := filepath.WalkDir(path, func(walkPath string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -525,27 +551,26 @@ func removeTransactionTree(path string) error {
 
 		err = root.Chmod(relativePath, info.Mode().Perm()|ownerRWXPermissions)
 		if err != nil {
-			return fmt.Errorf("failed to make transaction directory removable: %w", err)
+			chmodErrors = append(chmodErrors, fmt.Errorf("failed to make transaction directory removable: %w", err))
 		}
 
 		return nil
 	})
 	closeErr := root.Close()
 
+	var cleanupErrors []error
 	if walkErr != nil {
-		return fmt.Errorf("failed to prepare transaction tree cleanup: %w", walkErr)
+		cleanupErrors = append(cleanupErrors, fmt.Errorf("failed to prepare transaction tree cleanup: %w", walkErr))
 	}
 
 	if closeErr != nil {
-		return fmt.Errorf("failed to close transaction tree after cleanup preparation: %w", closeErr)
+		cleanupErrors = append(
+			cleanupErrors,
+			fmt.Errorf("failed to close transaction tree after cleanup preparation: %w", closeErr),
+		)
 	}
 
-	err = os.RemoveAll(path)
-	if err != nil {
-		return fmt.Errorf("failed to remove transaction tree: %w", err)
-	}
-
-	return nil
+	return errors.Join(append(cleanupErrors, chmodErrors...)...)
 }
 
 func reserveBackupPath(parent string) (string, error) {
