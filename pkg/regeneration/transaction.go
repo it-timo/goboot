@@ -11,7 +11,9 @@ import (
 	"github.com/it-timo/goboot/pkg/goboottypes"
 )
 
-func applyTransaction(request Request, prepared preparedPlan) error {
+const ownerRWXPermissions fs.FileMode = 0o700
+
+func applyTransaction(request Request, prepared preparedPlan) (returnErr error) {
 	targetParent := filepath.Dir(request.TargetProject)
 
 	err := os.MkdirAll(targetParent, goboottypes.DirPerm)
@@ -27,7 +29,9 @@ func applyTransaction(request Request, prepared preparedPlan) error {
 	committed := false
 	defer func() {
 		if !committed {
-			_ = os.RemoveAll(candidatePath)
+			if err := removeTransactionTree(candidatePath); err != nil {
+				returnErr = errors.Join(returnErr, fmt.Errorf("failed to clean up transaction candidate: %w", err))
+			}
 		}
 	}()
 
@@ -47,19 +51,14 @@ func applyTransaction(request Request, prepared preparedPlan) error {
 }
 
 func prepareCandidate(request Request, prepared preparedPlan, candidatePath string) error {
-	err := setCandidateMode(candidatePath, request.StagedProject, request.TargetProject)
-	if err != nil {
-		return err
-	}
-
 	if projectDirectoryExists(request.TargetProject) {
-		err = copyTree(request.TargetProject, candidatePath)
+		err := copyTree(request.TargetProject, candidatePath)
 		if err != nil {
 			return fmt.Errorf("failed to copy current project into transaction: %w", err)
 		}
 	}
 
-	err = copyStagedDirectories(request.StagedProject, candidatePath)
+	err := copyStagedDirectories(request.StagedProject, candidatePath)
 	if err != nil {
 		return err
 	}
@@ -79,26 +78,98 @@ func prepareCandidate(request Request, prepared preparedPlan, candidatePath stri
 		return fmt.Errorf("failed to set ownership manifest mode: %w", err)
 	}
 
+	return restoreCandidateModes(candidatePath, request.StagedProject, request.TargetProject)
+}
+
+func restoreCandidateModes(candidatePath, stagedProject, targetProject string) error {
+	type directoryMode struct {
+		path string
+		mode fs.FileMode
+	}
+
+	var directories []directoryMode
+
+	err := filepath.WalkDir(candidatePath, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+
+		if !entry.IsDir() {
+			return nil
+		}
+
+		relativePath, err := filepath.Rel(candidatePath, path)
+		if err != nil {
+			return fmt.Errorf("failed to resolve candidate directory path: %w", err)
+		}
+
+		mode, err := candidateDirectoryMode(relativePath, stagedProject, targetProject)
+		if err != nil {
+			return err
+		}
+
+		directories = append(directories, directoryMode{path: path, mode: mode})
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("failed to inspect candidate directories: %w", err)
+	}
+
+	for index := len(directories) - 1; index >= 0; index-- {
+		directory := directories[index]
+
+		err = os.Chmod(directory.path, directory.mode.Perm())
+		if err != nil {
+			return fmt.Errorf("failed to restore directory mode for %q: %w", directory.path, err)
+		}
+	}
+
 	return nil
 }
 
-func setCandidateMode(candidatePath, stagedProject, targetProject string) error {
-	modeSource := stagedProject
-	if projectDirectoryExists(targetProject) {
-		modeSource = targetProject
+func candidateDirectoryMode(relativePath, stagedProject, targetProject string) (fs.FileMode, error) {
+	if relativePath == "." {
+		modeSource := stagedProject
+		if projectDirectoryExists(targetProject) {
+			modeSource = targetProject
+		}
+
+		info, err := os.Stat(modeSource)
+		if err != nil {
+			return 0, fmt.Errorf("failed to inspect project root mode: %w", err)
+		}
+
+		return info.Mode().Perm(), nil
 	}
 
-	info, err := os.Stat(modeSource)
+	targetPath := filepath.Join(targetProject, relativePath)
+
+	info, err := os.Stat(targetPath)
+	if err == nil {
+		if !info.IsDir() {
+			return 0, fmt.Errorf("existing project path is not a directory: %q", targetPath)
+		}
+
+		return info.Mode().Perm(), nil
+	}
+
+	if !errors.Is(err, os.ErrNotExist) {
+		return 0, fmt.Errorf("failed to inspect existing directory %q: %w", targetPath, err)
+	}
+
+	stagedPath := filepath.Join(stagedProject, relativePath)
+
+	info, err = os.Stat(stagedPath)
 	if err != nil {
-		return fmt.Errorf("failed to inspect project root mode: %w", err)
+		return 0, fmt.Errorf("failed to inspect staged directory %q: %w", stagedPath, err)
 	}
 
-	err = os.Chmod(candidatePath, info.Mode().Perm())
-	if err != nil {
-		return fmt.Errorf("failed to set transaction root mode: %w", err)
+	if !info.IsDir() {
+		return 0, fmt.Errorf("staged project path is not a directory: %q", stagedPath)
 	}
 
-	return nil
+	return info.Mode().Perm(), nil
 }
 
 func projectDirectoryExists(path string) bool {
@@ -163,7 +234,7 @@ func copyStagedDirectories(stagedProject, candidatePath string) error {
 
 		targetPath := filepath.Join(candidatePath, relativePath)
 
-		err = os.MkdirAll(targetPath, info.Mode().Perm())
+		err = os.MkdirAll(targetPath, info.Mode().Perm()|ownerRWXPermissions)
 		if err != nil {
 			return fmt.Errorf("failed to create staged directory %q: %w", relativePath, err)
 		}
@@ -204,7 +275,7 @@ func copyTree(sourceRoot, targetRoot string) error {
 		}
 
 		if entry.IsDir() {
-			err = os.MkdirAll(targetPath, info.Mode().Perm())
+			err = os.MkdirAll(targetPath, info.Mode().Perm()|ownerRWXPermissions)
 			if err != nil {
 				return fmt.Errorf("failed to create copied project directory: %w", err)
 			}
@@ -305,9 +376,59 @@ func swapProject(candidatePath, targetProject string) error {
 		return fmt.Errorf("failed to commit transaction; previous project restored: %w", err)
 	}
 
-	err = os.RemoveAll(backupPath)
+	err = removeTransactionTree(backupPath)
 	if err != nil {
 		return fmt.Errorf("transaction committed but backup cleanup failed: %w", err)
+	}
+
+	return nil
+}
+
+func removeTransactionTree(path string) error {
+	root, err := os.OpenRoot(path)
+	if err != nil {
+		return fmt.Errorf("failed to open transaction tree for cleanup: %w", err)
+	}
+
+	walkErr := filepath.WalkDir(path, func(walkPath string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+
+		if !entry.IsDir() {
+			return nil
+		}
+
+		info, err := entry.Info()
+		if err != nil {
+			return fmt.Errorf("failed to inspect transaction directory: %w", err)
+		}
+
+		relativePath, err := filepath.Rel(path, walkPath)
+		if err != nil {
+			return fmt.Errorf("failed to resolve transaction directory path: %w", err)
+		}
+
+		err = root.Chmod(relativePath, info.Mode().Perm()|ownerRWXPermissions)
+		if err != nil {
+			return fmt.Errorf("failed to make transaction directory removable: %w", err)
+		}
+
+		return nil
+	})
+	closeErr := root.Close()
+
+	if walkErr != nil {
+		return fmt.Errorf("failed to prepare transaction tree cleanup: %w", walkErr)
+	}
+
+	if closeErr != nil {
+		return fmt.Errorf("failed to close transaction tree after cleanup preparation: %w", closeErr)
+	}
+
+	err = os.RemoveAll(path)
+	if err != nil {
+		return fmt.Errorf("failed to remove transaction tree: %w", err)
 	}
 
 	return nil
