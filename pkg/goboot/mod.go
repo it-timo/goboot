@@ -268,7 +268,12 @@ func writeGoModFile(goModPath string, modFile *modfile.File, mode os.FileMode) e
 }
 
 func setLocalReplacementPath(replacement *modfile.Replace, path string) {
-	tokens := []string{"replace", modfile.AutoQuote(replacement.Old.Path)}
+	var tokens []string
+	if replacement.Syntax == nil || !replacement.Syntax.InBlock {
+		tokens = append(tokens, "replace")
+	}
+
+	tokens = append(tokens, modfile.AutoQuote(replacement.Old.Path))
 	if replacement.Old.Version != "" {
 		tokens = append(tokens, replacement.Old.Version)
 	}

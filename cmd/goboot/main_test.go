@@ -225,6 +225,29 @@ replace example.com/shared => ../shared
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(goMod)).To(ContainSubstring("replace example.com/shared => ../shared"))
 		Expect(string(goMod)).NotTo(ContainSubstring(filepath.ToSlash(sharedModule)))
+
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "go.mod"),
+			[]byte(`module example.com/generated
+
+go 1.21
+
+require example.com/shared v0.0.0
+
+replace (
+	example.com/shared => ../shared
+)
+`),
+			0o644,
+		)).To(Succeed())
+
+		err = app.RunGoModTidyWithTarget(true, targetProject)
+		Expect(err).NotTo(HaveOccurred())
+
+		goMod, err = os.ReadFile(filepath.Join(stagedProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(goMod)).To(ContainSubstring("example.com/shared => ../shared"))
+		Expect(string(goMod)).NotTo(ContainSubstring(filepath.ToSlash(sharedModule)))
 	})
 
 	It("keeps dependencies imported by retained user source during tidy", func() {
