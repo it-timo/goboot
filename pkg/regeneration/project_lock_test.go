@@ -2,6 +2,7 @@
 package regeneration
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -55,5 +56,83 @@ func TestProjectLockSerializesConcurrentCallers(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("second caller did not acquire the project lock after release")
+	}
+}
+
+func TestApplyLocksBeforeScanningTarget(t *testing.T) {
+	t.Parallel()
+
+	request := createApplyLockFixture(t)
+	targetProject := request.TargetProject
+
+	unlock, err := acquireProjectLock(targetProject)
+	if err != nil {
+		t.Fatalf("acquire project lock: %v", err)
+	}
+
+	lockHeld := true
+	defer func() {
+		if lockHeld {
+			if err := unlock(); err != nil {
+				t.Errorf("release project lock during cleanup: %v", err)
+			}
+		}
+	}()
+
+	result := make(chan error, 1)
+
+	go func() {
+		_, err := Apply(request)
+		result <- err
+	}()
+
+	select {
+	case err := <-result:
+		t.Fatalf("Apply scanned the target before acquiring its lock: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	if err := unlock(); err != nil {
+		t.Fatalf("release project lock: %v", err)
+	}
+
+	lockHeld = false
+
+	select {
+	case err := <-result:
+		if err == nil {
+			t.Fatal("Apply succeeded despite the malformed target manifest")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Apply did not inspect the target after acquiring its lock")
+	}
+}
+
+func createApplyLockFixture(t *testing.T) Request {
+	t.Helper()
+
+	projectRoot := t.TempDir()
+	stagedProject := filepath.Join(projectRoot, "staged")
+	targetProject := filepath.Join(projectRoot, "target")
+
+	if err := os.MkdirAll(stagedProject, 0o755); err != nil {
+		t.Fatalf("create staged project: %v", err)
+	}
+
+	if err := os.MkdirAll(targetProject, 0o755); err != nil {
+		t.Fatalf("create target project: %v", err)
+	}
+
+	manifestPath := filepath.Join(targetProject, ManifestFileName)
+	if err := os.WriteFile(manifestPath, []byte("schemaVersion: invalid\n"), 0o644); err != nil {
+		t.Fatalf("write malformed manifest: %v", err)
+	}
+
+	return Request{
+		StagedProject:    stagedProject,
+		TargetProject:    targetProject,
+		GeneratorVersion: "test",
+		Profile:          "standard",
+		Policy:           PolicyManaged,
 	}
 }
