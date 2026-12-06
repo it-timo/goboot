@@ -29,6 +29,14 @@ type preparedPlan struct {
 // Apply plans a staged project and transactionally updates the target unless
 // DryRun is set. The returned plan is always safe to display to users.
 func Apply(request Request) (Plan, error) {
+	if request.DryRun {
+		return planDryRun(request)
+	}
+
+	return applyWithProjectLock(request)
+}
+
+func planDryRun(request Request) (Plan, error) {
 	prepared, err := prepare(request)
 	if err != nil {
 		return Plan{}, err
@@ -38,27 +46,28 @@ func Apply(request Request) (Plan, error) {
 		return prepared.plan, ConflictError{Count: prepared.plan.Count(ActionConflict)}
 	}
 
-	if request.DryRun {
-		return prepared.plan, nil
+	return prepared.plan, nil
+}
+
+func applyWithProjectLock(request Request) (Plan, error) {
+	request, err := validateRequest(request)
+	if err != nil {
+		return Plan{}, err
 	}
 
 	err = os.MkdirAll(filepath.Dir(request.TargetProject), goboottypes.DirPerm)
 	if err != nil {
-		return prepared.plan, fmt.Errorf("failed to create target parent: %w", err)
+		return Plan{}, fmt.Errorf("failed to create target parent: %w", err)
 	}
 
 	unlock, err := acquireProjectLock(request.TargetProject)
 	if err != nil {
-		return prepared.plan, err
+		return Plan{}, err
 	}
 
-	prepared, err = prepare(request)
+	prepared, err := prepareValidated(request)
 	if err == nil {
-		if prepared.plan.HasConflicts() {
-			err = ConflictError{Count: prepared.plan.Count(ActionConflict)}
-		} else {
-			err = applyTransaction(request, prepared)
-		}
+		err = applyPreparedTransaction(request, prepared)
 	}
 
 	unlockErr := unlock()
@@ -73,19 +82,40 @@ func Apply(request Request) (Plan, error) {
 	return prepared.plan, nil
 }
 
+func applyPreparedTransaction(request Request, prepared preparedPlan) error {
+	if prepared.plan.HasConflicts() {
+		return ConflictError{Count: prepared.plan.Count(ActionConflict)}
+	}
+
+	return applyTransaction(request, prepared)
+}
+
 func prepare(request Request) (preparedPlan, error) {
-	policy, err := ParsePolicy(string(request.Policy))
+	request, err := validateRequest(request)
 	if err != nil {
 		return preparedPlan{}, err
+	}
+
+	return prepareValidated(request)
+}
+
+func validateRequest(request Request) (Request, error) {
+	policy, err := ParsePolicy(string(request.Policy))
+	if err != nil {
+		return Request{}, err
 	}
 
 	request.Policy = policy
 
 	err = validateProjectPaths(request.StagedProject, request.TargetProject)
 	if err != nil {
-		return preparedPlan{}, err
+		return Request{}, err
 	}
 
+	return request, nil
+}
+
+func prepareValidated(request Request) (preparedPlan, error) {
 	desired, err := scanProject(request.StagedProject)
 	if err != nil {
 		return preparedPlan{}, fmt.Errorf("failed to scan staged project: %w", err)
@@ -101,7 +131,14 @@ func prepare(request Request) (preparedPlan, error) {
 		return preparedPlan{}, err
 	}
 
-	plan, ownedFiles := buildPlan(desired, current, manifestFileMap(previousManifest), policy)
+	previous := manifestFileMap(previousManifest)
+
+	current, previous, err = resolveFilesystemAliases(request.TargetProject, desired, current, previous)
+	if err != nil {
+		return preparedPlan{}, err
+	}
+
+	plan, ownedFiles := buildPlan(desired, current, previous, request.Policy)
 
 	typeConflicts, err := pathTypeConflicts(request.StagedProject, request.TargetProject)
 	if err != nil {
@@ -330,6 +367,86 @@ func scanProject(projectPath string) (map[string]fileState, error) {
 	}
 
 	return files, nil
+}
+
+func resolveFilesystemAliases(
+	targetProject string,
+	desired map[string]fileState,
+	current map[string]fileState,
+	previous map[string]ManifestFile,
+) (map[string]fileState, map[string]ManifestFile, error) {
+	desiredPaths := make([]string, 0, len(desired))
+	for path := range desired {
+		desiredPaths = append(desiredPaths, path)
+	}
+
+	sort.Strings(desiredPaths)
+
+	currentPaths := make([]string, 0, len(current))
+	for path := range current {
+		currentPaths = append(currentPaths, path)
+	}
+
+	sort.Strings(currentPaths)
+
+	for _, desiredPath := range desiredPaths {
+		if _, found := current[desiredPath]; found {
+			continue
+		}
+
+		currentPath, found, err := resolveFilesystemAlias(targetProject, desiredPath, currentPaths)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		if !found {
+			continue
+		}
+
+		current[desiredPath] = current[currentPath]
+		if previousFile, found := previous[currentPath]; found {
+			delete(previous, currentPath)
+			previous[desiredPath] = previousFile
+		}
+	}
+
+	return current, previous, nil
+}
+
+func resolveFilesystemAlias(targetProject, desiredPath string, currentPaths []string) (string, bool, error) {
+	desiredTargetPath := filepath.Join(targetProject, filepath.FromSlash(desiredPath))
+
+	desiredInfo, err := os.Stat(desiredTargetPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", false, nil
+		}
+
+		return "", false, fmt.Errorf("failed to inspect target path alias %q: %w", desiredPath, err)
+	}
+
+	if !desiredInfo.Mode().IsRegular() {
+		return "", false, nil
+	}
+
+	for _, currentPath := range currentPaths {
+		if !strings.EqualFold(desiredPath, currentPath) {
+			continue
+		}
+
+		currentTargetPath := filepath.Join(targetProject, filepath.FromSlash(currentPath))
+
+		currentInfo, err := os.Stat(currentTargetPath)
+		if err != nil {
+			return "", false, fmt.Errorf("failed to inspect existing target file %q: %w", currentPath, err)
+		}
+
+		if os.SameFile(desiredInfo, currentInfo) {
+			return currentPath, true, nil
+		}
+	}
+
+	return "", false, nil
 }
 
 func fileDigest(path string) (string, error) {
