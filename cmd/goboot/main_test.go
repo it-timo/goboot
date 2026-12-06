@@ -16,7 +16,10 @@ import (
 	"github.com/rs/zerolog"
 )
 
-const generatedProjectName = "Generated"
+const (
+	generatedProjectName = "Generated"
+	standardProfile      = "standard"
+)
 
 func withFakeGo() func() {
 	return withFakeGoScript("#!/usr/bin/env bash\nexit 0\n")
@@ -347,7 +350,7 @@ replace example.com/shared => ../shared
 		cfg := &config.GoBoot{
 			TargetPath:  stagingRoot,
 			ProjectName: generatedProjectName,
-			Profile:     "standard",
+			Profile:     standardProfile,
 		}
 		err := runStagedGoModTidy(
 			cfg,
@@ -377,6 +380,69 @@ replace example.com/shared => ../shared
 		cmd.Dir = targetProject
 		output, err := cmd.CombinedOutput()
 		Expect(err).NotTo(HaveOccurred(), string(output))
+	})
+
+	It("does not reclaim ownership of a preserved user-edited go.mod", func() {
+		root := GinkgoT().TempDir()
+		stagingRoot := filepath.Join(root, "staging")
+		stagedProject := filepath.Join(stagingRoot, generatedProjectName)
+		targetProject := filepath.Join(root, "target", generatedProjectName)
+		generatedGoMod := []byte("module example.com/generated\n\ngo 1.21\n")
+
+		Expect(os.MkdirAll(stagedProject, 0o755)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(stagedProject, "go.mod"), generatedGoMod, 0o644)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "main.go"),
+			[]byte("package main\n\nfunc main() {}\n"),
+			0o644,
+		)).To(Succeed())
+
+		request := regeneration.Request{
+			StagedProject:    stagedProject,
+			TargetProject:    targetProject,
+			GeneratorVersion: version,
+			Profile:          standardProfile,
+			Policy:           regeneration.PolicyReplace,
+		}
+		_, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+
+		userGoMod := append(append([]byte(nil), generatedGoMod...), []byte("\n// user customization\n")...)
+		Expect(os.WriteFile(filepath.Join(targetProject, "go.mod"), userGoMod, 0o644)).To(Succeed())
+
+		cfg := &config.GoBoot{
+			TargetPath:  stagingRoot,
+			ProjectName: generatedProjectName,
+			Profile:     standardProfile,
+		}
+		err = runStagedGoModTidy(
+			cfg,
+			zerolog.Nop(),
+			true,
+			stagedProject,
+			targetProject,
+			regeneration.PolicyPreserve,
+			true,
+		)
+		Expect(err).NotTo(HaveOccurred())
+
+		stagedGoMod, err := os.ReadFile(filepath.Join(stagedProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(stagedGoMod)).NotTo(ContainSubstring("user customization"))
+
+		request.Policy = regeneration.PolicyPreserve
+		plan, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Count(regeneration.ActionPreserve)).To(Equal(1))
+
+		request.Policy = regeneration.PolicyManaged
+		plan, err = regeneration.Apply(request)
+		Expect(regeneration.IsConflict(err)).To(BeTrue())
+		Expect(plan.Count(regeneration.ActionConflict)).To(Equal(1))
+
+		targetGoMod, err := os.ReadFile(filepath.Join(targetProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(targetGoMod)).To(ContainSubstring("user customization"))
 	})
 
 	It("prints a dry-run plan without changing the target", func() {

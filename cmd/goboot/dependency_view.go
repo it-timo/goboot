@@ -103,7 +103,7 @@ func runDependencyView(
 	request.TargetProject = viewProject
 	request.DryRun = false
 
-	_, err = regeneration.Apply(request)
+	viewPlan, err := regeneration.Apply(request)
 	if err != nil {
 		if regeneration.IsConflict(err) {
 			return nil
@@ -112,12 +112,30 @@ func runDependencyView(
 		return fmt.Errorf("failed to build dependency view: %w", err)
 	}
 
+	preservedModuleFiles := moduleFilesToPreserve(viewPlan)
+
 	err = runGoModTidyInView(cfg, logger, viewRoot, targetProject)
 	if err != nil {
 		return err
 	}
 
-	return copyTidiedModuleFiles(viewProject, stagedProject)
+	return copyTidiedModuleFiles(viewProject, stagedProject, preservedModuleFiles)
+}
+
+func moduleFilesToPreserve(plan regeneration.Plan) map[string]struct{} {
+	preservedFiles := make(map[string]struct{})
+
+	for _, change := range plan.Changes {
+		if change.Action != regeneration.ActionPreserve {
+			continue
+		}
+
+		if change.Path == goModFileName || change.Path == goSumFileName {
+			preservedFiles[change.Path] = struct{}{}
+		}
+	}
+
+	return preservedFiles
 }
 
 func hasDependencyPlanConflicts(request regeneration.Request) (bool, error) {
@@ -182,10 +200,20 @@ func runGoModTidyInView(
 	return nil
 }
 
-func copyTidiedModuleFiles(viewProject, stagedProject string) error {
-	err := copyTidiedModuleFile(goModFileName, viewProject, stagedProject, true)
-	if err != nil {
-		return err
+func copyTidiedModuleFiles(
+	viewProject string,
+	stagedProject string,
+	preservedFiles map[string]struct{},
+) error {
+	if _, preserved := preservedFiles[goModFileName]; !preserved {
+		err := copyTidiedModuleFile(goModFileName, viewProject, stagedProject, true)
+		if err != nil {
+			return err
+		}
+	}
+
+	if _, preserved := preservedFiles[goSumFileName]; preserved {
+		return nil
 	}
 
 	return copyTidiedModuleFile(goSumFileName, viewProject, stagedProject, false)
