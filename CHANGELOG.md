@@ -7,6 +7,27 @@ The project follows semantic versioning during the pre-1.0 rollout described in
 
 ## Unreleased
 
+### v0.5.0 — Supply Chain Security
+
+Added:
+
+- `base_supplychain` service with validated, pinned scanner versions and an
+  explicit dependency-license allowlist.
+- Generated GitHub CodeQL, vulnerability, license, and CycloneDX SBOM jobs.
+- Generated GitLab vulnerability, license, and CycloneDX SBOM jobs.
+- `SUPPLY_CHAIN.md` policy output for generated repositories.
+- Supply-chain security guide and ADR-039.
+
+Changed:
+
+- The default goboot configuration enables supply-chain security generation.
+- GitLab pipelines include a security stage before release automation.
+- The root Go baseline is 1.26.9, which includes fixes for GO-2026-4970 and
+  GO-2026-6604. Generated projects continue to default to Go 1.26.5, which
+  includes the fix for GO-2026-4970.
+- The root security workflow includes pinned advanced CodeQL automation; the
+  repository-level default setup is disabled to avoid duplicate analyses.
+
 ### v0.4.0 — Governance & Contribution
 
 Added:
