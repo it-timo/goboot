@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/it-timo/goboot/pkg/goboottypes"
 )
 
 type fileState struct {
@@ -40,7 +42,30 @@ func Apply(request Request) (Plan, error) {
 		return prepared.plan, nil
 	}
 
-	err = applyTransaction(request, prepared)
+	err = os.MkdirAll(filepath.Dir(request.TargetProject), goboottypes.DirPerm)
+	if err != nil {
+		return prepared.plan, fmt.Errorf("failed to create target parent: %w", err)
+	}
+
+	unlock, err := acquireProjectLock(request.TargetProject)
+	if err != nil {
+		return prepared.plan, err
+	}
+
+	prepared, err = prepare(request)
+	if err == nil {
+		if prepared.plan.HasConflicts() {
+			err = ConflictError{Count: prepared.plan.Count(ActionConflict)}
+		} else {
+			err = applyTransaction(request, prepared)
+		}
+	}
+
+	unlockErr := unlock()
+	if unlockErr != nil {
+		err = errors.Join(err, fmt.Errorf("failed to release project lock: %w", unlockErr))
+	}
+
 	if err != nil {
 		return prepared.plan, err
 	}
@@ -188,7 +213,7 @@ func scanPathTypes(projectPath string) (map[string]bool, error) {
 			return nil
 		}
 
-		pathTypes[relativePath] = entry.IsDir()
+		pathTypes[filepath.ToSlash(relativePath)] = entry.IsDir()
 
 		return nil
 	})
@@ -284,6 +309,8 @@ func scanProject(projectPath string) (map[string]fileState, error) {
 		if err != nil {
 			return fmt.Errorf("failed to resolve project file path: %w", err)
 		}
+
+		relativePath = filepath.ToSlash(relativePath)
 
 		if relativePath == ManifestFileName {
 			return nil

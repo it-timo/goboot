@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -37,6 +38,10 @@ func readManifest(projectPath string) (*Manifest, error) {
 	err = decoder.Decode(&manifest)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("failed to decode regeneration manifest: %w", err)
+	}
+
+	for index := range manifest.Files {
+		manifest.Files[index].Path = strings.ReplaceAll(manifest.Files[index].Path, `\`, "/")
 	}
 
 	err = validateManifest(manifest)
@@ -79,14 +84,22 @@ func validateManifest(manifest Manifest) error {
 }
 
 func validateManifestPath(path string) error {
-	cleanPath := filepath.Clean(path)
-	if path == "" || path == "." || filepath.IsAbs(path) || cleanPath != path ||
-		strings.HasPrefix(cleanPath, ".."+string(os.PathSeparator)) || cleanPath == ".." ||
+	cleanPath := pathpkg.Clean(path)
+	if path == "" || path == "." || pathpkg.IsAbs(path) || hasWindowsVolumePrefix(path) ||
+		cleanPath != path || strings.HasPrefix(cleanPath, "../") || cleanPath == ".." ||
 		path == ManifestFileName {
 		return fmt.Errorf("invalid path in regeneration manifest: %q", path)
 	}
 
 	return nil
+}
+
+func hasWindowsVolumePrefix(path string) bool {
+	if len(path) < 2 || path[1] != ':' {
+		return false
+	}
+
+	return path[0] >= 'a' && path[0] <= 'z' || path[0] >= 'A' && path[0] <= 'Z'
 }
 
 func encodeManifest(manifest Manifest) ([]byte, error) {
