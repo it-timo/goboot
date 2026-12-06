@@ -203,6 +203,7 @@ func generateStagedProject(
 		filepath.Join(stagingRoot, cfg.ProjectName),
 		targetProject,
 		policy,
+		!opts.dryRun,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to run go mod tidy: %w", err)

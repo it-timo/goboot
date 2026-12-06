@@ -356,6 +356,7 @@ replace example.com/shared => ../shared
 			stagedProject,
 			targetProject,
 			regeneration.PolicyReplace,
+			true,
 		)
 		Expect(err).NotTo(HaveOccurred())
 
@@ -382,6 +383,9 @@ replace example.com/shared => ../shared
 		tempDir := GinkgoT().TempDir()
 		configFile := filepath.Join(tempDir, "goboot.yml")
 		targetDir := filepath.Join(tempDir, "out")
+		targetProject := filepath.Join(targetDir, "CliDryRun")
+		lockPath := filepath.Join(targetDir, ".CliDryRun.goboot.lock")
+		Expect(os.MkdirAll(targetDir, 0o755)).To(Succeed())
 
 		yamlContent, err := loadTestFixtureWithVars("cmd_goboot/goboot/minimal.yml", map[string]string{
 			fixtureProjectName: "CliDryRun",
@@ -400,7 +404,8 @@ replace example.com/shared => ../shared
 
 		err = run([]string{argConfig, configFile, "--dry-run"})
 		Expect(err).To(Succeed())
-		Expect(targetDir).NotTo(BeAnExistingFile())
+		Expect(targetProject).NotTo(BeAnExistingFile())
+		Expect(lockPath).NotTo(BeAnExistingFile())
 		Expect(buffer.String()).To(ContainSubstring("CREATE\t.goboot-manifest.yml"))
 		Expect(buffer.String()).To(ContainSubstring("dry run completed"))
 	})

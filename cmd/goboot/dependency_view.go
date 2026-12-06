@@ -24,6 +24,7 @@ func runStagedGoModTidy(
 	stagedProject string,
 	targetProject string,
 	policy regeneration.Policy,
+	lockTargetSnapshot bool,
 ) error {
 	if !execute {
 		return nil
@@ -57,7 +58,7 @@ func runStagedGoModTidy(
 		return nil
 	}
 
-	return runDependencyView(cfg, logger, request, stagedProject, targetProject)
+	return runDependencyView(cfg, logger, request, stagedProject, targetProject, lockTargetSnapshot)
 }
 
 func stagedProjectHasGoMod(stagedProject string) (bool, error) {
@@ -79,6 +80,7 @@ func runDependencyView(
 	request regeneration.Request,
 	stagedProject string,
 	targetProject string,
+	lockTargetSnapshot bool,
 ) error {
 	viewRoot, err := os.MkdirTemp("", "goboot-dependency-view-*")
 	if err != nil {
@@ -93,7 +95,7 @@ func runDependencyView(
 
 	viewProject := filepath.Join(viewRoot, cfg.ProjectName)
 
-	err = copyTargetToDependencyView(targetProject, viewProject)
+	err = copyTargetToDependencyView(targetProject, viewProject, lockTargetSnapshot)
 	if err != nil {
 		return err
 	}
@@ -131,8 +133,26 @@ func hasDependencyPlanConflicts(request regeneration.Request) (bool, error) {
 	return false, fmt.Errorf("failed to inspect project before dependency tidy: %w", err)
 }
 
-func copyTargetToDependencyView(targetProject, viewProject string) error {
-	_, err := regeneration.CopyProjectTreeIfExists(targetProject, viewProject)
+func copyTargetToDependencyView(targetProject, viewProject string, lockTargetSnapshot bool) error {
+	if lockTargetSnapshot {
+		_, err := regeneration.CopyProjectTreeIfExists(targetProject, viewProject)
+		if err != nil {
+			return fmt.Errorf("failed to copy target into dependency view: %w", err)
+		}
+
+		return nil
+	}
+
+	_, err := os.Lstat(targetProject)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("failed to inspect target for dependency view: %w", err)
+	}
+
+	err = regeneration.CopyProjectTree(targetProject, viewProject)
 	if err != nil {
 		return fmt.Errorf("failed to copy target into dependency view: %w", err)
 	}
