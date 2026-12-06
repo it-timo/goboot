@@ -132,16 +132,7 @@ func hasDependencyPlanConflicts(request regeneration.Request) (bool, error) {
 }
 
 func copyTargetToDependencyView(targetProject, viewProject string) error {
-	_, err := os.Lstat(targetProject)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-
-	if err != nil {
-		return fmt.Errorf("failed to inspect target for dependency view: %w", err)
-	}
-
-	err = regeneration.CopyProjectTree(targetProject, viewProject)
+	_, err := regeneration.CopyProjectTreeIfExists(targetProject, viewProject)
 	if err != nil {
 		return fmt.Errorf("failed to copy target into dependency view: %w", err)
 	}

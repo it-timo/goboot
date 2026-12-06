@@ -354,6 +354,62 @@ func CopyProjectTree(sourceProject, destinationProject string) error {
 	return nil
 }
 
+// CopyProjectTreeIfExists copies a project tree under its regeneration lock.
+// It returns false when the source project does not exist.
+func CopyProjectTreeIfExists(sourceProject, destinationProject string) (bool, error) {
+	if err := validateProjectPaths(sourceProject, destinationProject); err != nil {
+		return false, fmt.Errorf("invalid project copy paths: %w", err)
+	}
+
+	parentInfo, err := os.Stat(filepath.Dir(sourceProject))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("failed to inspect project copy source parent: %w", err)
+	}
+
+	if !parentInfo.IsDir() {
+		return false, fmt.Errorf("project copy source parent is not a directory: %q", filepath.Dir(sourceProject))
+	}
+
+	unlock, err := acquireProjectLock(sourceProject)
+	if err != nil {
+		return false, err
+	}
+
+	copied, copyErr := copyProjectTreeIfExistsLocked(sourceProject, destinationProject)
+
+	unlockErr := unlock()
+	if unlockErr != nil {
+		unlockErr = fmt.Errorf("failed to release project copy lock: %w", unlockErr)
+	}
+
+	return copied, errors.Join(copyErr, unlockErr)
+}
+
+func copyProjectTreeIfExistsLocked(sourceProject, destinationProject string) (bool, error) {
+	sourceInfo, err := os.Lstat(sourceProject)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("failed to inspect project copy source: %w", err)
+	}
+
+	if !sourceInfo.IsDir() || sourceInfo.Mode()&os.ModeSymlink != 0 {
+		return false, fmt.Errorf("project copy source is not a directory: %q", sourceProject)
+	}
+
+	if err := CopyProjectTree(sourceProject, destinationProject); err != nil {
+		return false, fmt.Errorf("failed to copy project tree: %w", err)
+	}
+
+	return true, nil
+}
+
 func copyFile(sourcePath, targetPath string) error {
 	err := os.MkdirAll(filepath.Dir(targetPath), goboottypes.DirPerm)
 	if err != nil {

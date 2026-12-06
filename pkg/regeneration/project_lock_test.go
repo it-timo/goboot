@@ -168,6 +168,96 @@ func TestProjectLockSerializesConcurrentCallers(t *testing.T) {
 	}
 }
 
+//nolint:cyclop,funlen // Exercises the transaction lock handoff and snapshot in one scenario.
+func TestCopyProjectTreeIfExistsWaitsForProjectLock(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	sourceProject := filepath.Join(root, "project")
+	destinationProject := filepath.Join(root, "snapshot")
+	backupProject := filepath.Join(root, "backup")
+
+	if err := os.Mkdir(sourceProject, 0o755); err != nil {
+		t.Fatalf("create source project: %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(sourceProject, "user.go"), []byte("before\n"), 0o644); err != nil {
+		t.Fatalf("write initial source file: %v", err)
+	}
+
+	unlock, err := acquireProjectLock(sourceProject)
+	if err != nil {
+		t.Fatalf("acquire project lock: %v", err)
+	}
+
+	lockHeld := true
+	defer func() {
+		if lockHeld {
+			if err := unlock(); err != nil {
+				t.Errorf("release project lock during cleanup: %v", err)
+			}
+		}
+	}()
+
+	type copyResult struct {
+		copied bool
+		err    error
+	}
+
+	result := make(chan copyResult, 1)
+
+	go func() {
+		copied, err := CopyProjectTreeIfExists(sourceProject, destinationProject)
+		result <- copyResult{copied: copied, err: err}
+	}()
+
+	select {
+	case <-result:
+		t.Fatal("project snapshot completed before the project lock was released")
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	if err := os.Rename(sourceProject, backupProject); err != nil {
+		t.Fatalf("move source project during transaction: %v", err)
+	}
+
+	if err := os.Mkdir(sourceProject, 0o755); err != nil {
+		t.Fatalf("create replacement source project: %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(sourceProject, "user.go"), []byte("after\n"), 0o644); err != nil {
+		t.Fatalf("write replacement source file: %v", err)
+	}
+
+	if err := unlock(); err != nil {
+		t.Fatalf("release project lock: %v", err)
+	}
+
+	lockHeld = false
+
+	select {
+	case copyOutcome := <-result:
+		if copyOutcome.err != nil {
+			t.Fatalf("copy source snapshot: %v", copyOutcome.err)
+		}
+
+		if !copyOutcome.copied {
+			t.Fatal("CopyProjectTreeIfExists reported that the source was absent")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("project snapshot did not complete after releasing the lock")
+	}
+
+	content, err := os.ReadFile(filepath.Join(destinationProject, "user.go"))
+	if err != nil {
+		t.Fatalf("read copied source file: %v", err)
+	}
+
+	if string(content) != "after\n" {
+		t.Fatalf("copied source file = %q, want latest contents", content)
+	}
+}
+
 func TestApplyLocksBeforeScanningTarget(t *testing.T) {
 	t.Parallel()
 
