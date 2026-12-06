@@ -111,14 +111,14 @@ func applyChanges(candidatePath, stagedProject string, plan Plan) error {
 		switch change.Action {
 		case ActionCreate, ActionUpdate:
 			err := copyFile(
-				filepath.Join(stagedProject, change.Path),
-				filepath.Join(candidatePath, change.Path),
+				filepath.Join(stagedProject, filepath.FromSlash(change.Path)),
+				filepath.Join(candidatePath, filepath.FromSlash(change.Path)),
 			)
 			if err != nil {
 				return fmt.Errorf("failed to apply %s for %q: %w", change.Action, change.Path, err)
 			}
 		case ActionDelete:
-			err := os.Remove(filepath.Join(candidatePath, change.Path))
+			err := os.Remove(filepath.Join(candidatePath, filepath.FromSlash(change.Path)))
 			if err != nil && !errors.Is(err, os.ErrNotExist) {
 				return fmt.Errorf("failed to delete stale file %q: %w", change.Path, err)
 			}

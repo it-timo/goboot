@@ -18,6 +18,8 @@ project. The manifest records:
 
 Commit the manifest with the generated project. It is the evidence goboot uses
 to distinguish unchanged generated output from subsequent user edits.
+Manifest paths use `/` separators on every platform; paths written by older
+Windows runs are normalized when read.
 
 Deleting or corrupting the manifest does not make goboot overwrite files. Under
 the default policy, existing collisions without valid ownership evidence are
@@ -73,18 +75,22 @@ For a successful non-dry run, goboot:
 
 1. generates and validates the complete staged project
 2. computes hashes, modes, ownership, and conflicts
-3. creates a candidate beside the target so renames stay on one filesystem
-4. copies existing unowned or preserved files into the candidate
-5. applies generated creates, updates, and deletions to the candidate
-6. writes the new ownership manifest
-7. moves the current project to a temporary backup and renames the candidate
+3. acquires an OS file lock for the target and recomputes the plan
+4. creates a candidate beside the target so renames stay on one filesystem
+5. copies existing unowned or preserved files into the candidate
+6. applies generated creates, updates, and deletions to the candidate
+7. writes the new ownership manifest
+8. moves the current project to a temporary backup and renames the candidate
     into place
-8. restores the backup if the commit rename fails, then removes successful
+9. restores the backup if the commit rename fails, then removes successful
     transaction artifacts
 
 The real project is not edited file by file. A portable two-rename swap has a
 brief interval between moving the old tree and installing the candidate, but the
 old tree remains available for rollback throughout that interval.
+Concurrent Goboot runs targeting the same project are serialized using a hidden
+lock file beside the target. Leave that lock file in place; it is reused by
+future runs.
 
 If planning, candidate creation, copying, or rendering fails, the target project
 is unchanged and temporary generation data is removed.
