@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -116,6 +117,30 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(plan.Count(regeneration.ActionUpdate)).To(Equal(2))
 		Expect(readFile(targetProject, "README.md")).To(Equal("second\n"))
+	})
+
+	It("recognizes Windows manifest paths after moving to another platform", func() {
+		writeFile(stagedProject, "scripts/check.sh", "first\n", 0o644)
+
+		_, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+
+		manifest := readManifest(targetProject)
+		manifest.Files[0].Path = strings.ReplaceAll(manifest.Files[0].Path, "/", `\`)
+		manifestContent, err := yaml.Marshal(manifest)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(os.WriteFile(
+			filepath.Join(targetProject, regeneration.ManifestFileName),
+			manifestContent,
+			0o644,
+		)).To(Succeed())
+
+		writeFile(stagedProject, "scripts/check.sh", "second\n", 0o644)
+
+		plan, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Count(regeneration.ActionUpdate)).To(Equal(2))
+		Expect(readFile(targetProject, "scripts/check.sh")).To(Equal("second\n"))
 	})
 
 	It("rejects user modifications under the managed policy", func() {
