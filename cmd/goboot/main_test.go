@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/it-timo/goboot/pkg/config"
 	"github.com/it-timo/goboot/pkg/goboot"
+	"github.com/it-timo/goboot/pkg/regeneration"
+	"github.com/rs/zerolog"
 )
 
 func withFakeGo() func() {
@@ -222,6 +225,82 @@ replace example.com/shared => ../shared
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(goMod)).To(ContainSubstring("replace example.com/shared => ../shared"))
 		Expect(string(goMod)).NotTo(ContainSubstring(filepath.ToSlash(sharedModule)))
+	})
+
+	It("keeps dependencies imported by retained user source during tidy", func() {
+		root := GinkgoT().TempDir()
+		stagingRoot := filepath.Join(root, "staging")
+		stagedProject := filepath.Join(stagingRoot, "Generated")
+		targetRoot := filepath.Join(root, "target")
+		targetProject := filepath.Join(targetRoot, "Generated")
+		sharedModule := filepath.Join(targetRoot, "shared")
+
+		Expect(os.MkdirAll(stagedProject, 0o755)).To(Succeed())
+		Expect(os.MkdirAll(targetProject, 0o755)).To(Succeed())
+		Expect(os.MkdirAll(sharedModule, 0o755)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "go.mod"),
+			[]byte(`module example.com/generated
+
+go 1.21
+
+replace example.com/shared => ../shared
+`),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "main.go"),
+			[]byte("package main\n\nfunc main() {}\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(targetProject, "user.go"),
+			[]byte("package main\n\nimport \"example.com/shared\"\n\nfunc retainedValue() string { return shared.Value }\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(sharedModule, "go.mod"),
+			[]byte("module example.com/shared\n\ngo 1.21\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(sharedModule, "shared.go"),
+			[]byte("package shared\n\nconst Value = \"available\"\n"),
+			0o644,
+		)).To(Succeed())
+
+		cfg := &config.GoBoot{
+			TargetPath:  stagingRoot,
+			ProjectName: "Generated",
+			Profile:     "standard",
+		}
+		err := runStagedGoModTidy(
+			cfg,
+			zerolog.Nop(),
+			true,
+			stagedProject,
+			targetProject,
+			regeneration.PolicyReplace,
+		)
+		Expect(err).NotTo(HaveOccurred())
+
+		goMod, err := os.ReadFile(filepath.Join(stagedProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(goMod)).To(ContainSubstring("require example.com/shared v0.0.0"))
+
+		_, err = regeneration.Apply(regeneration.Request{
+			StagedProject:    stagedProject,
+			TargetProject:    targetProject,
+			GeneratorVersion: version,
+			Profile:          cfg.Profile,
+			Policy:           regeneration.PolicyReplace,
+		})
+		Expect(err).NotTo(HaveOccurred())
+
+		cmd := exec.Command("go", "test")
+		cmd.Dir = targetProject
+		output, err := cmd.CombinedOutput()
+		Expect(err).NotTo(HaveOccurred(), string(output))
 	})
 
 	It("prints a dry-run plan without changing the target", func() {

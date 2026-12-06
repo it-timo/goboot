@@ -147,6 +147,7 @@ func executeGeneration(opts cliOptions, cfg *config.GoBoot, logger zerolog.Logge
 		logger,
 		stagingRoot,
 		filepath.Join(targetPath, cfg.ProjectName),
+		policy,
 	)
 	if err != nil {
 		return err
@@ -175,6 +176,7 @@ func generateStagedProject(
 	logger zerolog.Logger,
 	stagingRoot string,
 	targetProject string,
+	policy regeneration.Policy,
 ) error {
 	// Create a new goboot application instance for the isolated staging tree.
 	app := goboot.NewGoBootWithLogger(cfg, logger.With().Str("component", "orchestrator").Logger())
@@ -194,9 +196,13 @@ func generateStagedProject(
 		return fmt.Errorf("failed to ensure staged project root: %w", err)
 	}
 
-	err = app.RunGoModTidyWithTarget(
+	err = runStagedGoModTidy(
+		cfg,
+		logger,
 		!opts.skipGoModTidy,
+		filepath.Join(stagingRoot, cfg.ProjectName),
 		targetProject,
+		policy,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to run go mod tidy: %w", err)

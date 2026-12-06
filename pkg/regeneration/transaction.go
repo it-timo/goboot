@@ -317,6 +317,43 @@ func copyTree(sourceRoot, targetRoot string) error {
 	return nil
 }
 
+// CopyProjectTree copies a project tree while preserving regular-file modes.
+func CopyProjectTree(sourceProject, destinationProject string) error {
+	if err := validateProjectPaths(sourceProject, destinationProject); err != nil {
+		return fmt.Errorf("invalid project copy paths: %w", err)
+	}
+
+	info, err := os.Lstat(sourceProject)
+	if err != nil {
+		return fmt.Errorf("failed to inspect project copy source: %w", err)
+	}
+
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("project copy source is not a directory: %q", sourceProject)
+	}
+
+	_, err = os.Lstat(destinationProject)
+	if err == nil {
+		return fmt.Errorf("project copy destination already exists: %q", destinationProject)
+	}
+
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("failed to inspect project copy destination: %w", err)
+	}
+
+	err = os.MkdirAll(destinationProject, goboottypes.DirPerm)
+	if err != nil {
+		return fmt.Errorf("failed to create project copy destination: %w", err)
+	}
+
+	err = copyTree(sourceProject, destinationProject)
+	if err != nil {
+		return fmt.Errorf("failed to copy project tree: %w", err)
+	}
+
+	return nil
+}
+
 func copyFile(sourcePath, targetPath string) error {
 	err := os.MkdirAll(filepath.Dir(targetPath), goboottypes.DirPerm)
 	if err != nil {
