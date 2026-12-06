@@ -80,6 +80,21 @@ var _ = Describe("BaseGovernance", func() {
 		Expect(filepath.Join(projectDir, ".gitlab", "issue_templates", "Change.md")).To(BeAnExistingFile())
 	})
 
+	It("directs GitLab vulnerability reports to confidential issues or a private contact", func() {
+		governanceCfg.SourcePath = filepath.Join("..", "..", "templates", "governance_base")
+		governanceCfg.GitProvider = goboottypes.GitProviderGitLab
+		governanceCfg.ProjectURL = "https://gitlab.com/example/introproject"
+
+		Expect(service.SetConfig(governanceCfg)).To(Succeed())
+		Expect(service.Run()).To(Succeed())
+
+		content, err := os.ReadFile(filepath.Join(targetDir, "IntroProject", "SECURITY.md"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(content)).To(ContainSubstring("confidential issue"))
+		Expect(string(content)).To(ContainSubstring("contact a CODEOWNER privately"))
+		Expect(string(content)).NotTo(ContainSubstring("/-/security/vulnerability_report"))
+	})
+
 	It("uses the reduced minimal issue baseline", func() {
 		governanceCfg.Profile = goboottypes.ProfileMinimal
 		Expect(service.SetConfig(governanceCfg)).To(Succeed())
@@ -101,20 +116,20 @@ var _ = Describe("BaseGovernance", func() {
 
 func writeGovernanceTemplates(root string) {
 	templates := map[string]string{
-		"CODEOWNERS.tmpl":                         "* {{range .Maintainers}}{{.}} {{end}}\n",
-		"CONTRIBUTING.md.tmpl":                    "# Contributing to {{.ProjectName}}\n",
-		"SECURITY.md.tmpl":                        "# Security for {{.ProjectName}}\n",
-		"github/PULL_REQUEST_TEMPLATE.md.tmpl":    "# Pull request\n",
-		"github/bug_report.yml.tmpl":              "name: Bug for {{.ProjectName}}\n",
-		"github/feature_request.yml.tmpl":          "name: Feature\n",
-		"github/documentation.yml.tmpl":            "name: Documentation\n",
-		"github/config.yml.tmpl":                   "blank_issues_enabled: false\n",
-		"github/change_request.yml.tmpl":           "name: Change\n",
-		"gitlab/Default.md.tmpl":                   "# Merge request\n",
-		"gitlab/Bug.md.tmpl":                       "# Bug\n",
-		"gitlab/Feature.md.tmpl":                   "# Feature\n",
-		"gitlab/Documentation.md.tmpl":             "# Documentation\n",
-		"gitlab/Change.md.tmpl":                    "# Change\n",
+		"CODEOWNERS.tmpl":                      "* {{range .Maintainers}}{{.}} {{end}}\n",
+		"CONTRIBUTING.md.tmpl":                 "# Contributing to {{.ProjectName}}\n",
+		"SECURITY.md.tmpl":                     "# Security for {{.ProjectName}}\n",
+		"github/PULL_REQUEST_TEMPLATE.md.tmpl": "# Pull request\n",
+		"github/bug_report.yml.tmpl":           "name: Bug for {{.ProjectName}}\n",
+		"github/feature_request.yml.tmpl":      "name: Feature\n",
+		"github/documentation.yml.tmpl":        "name: Documentation\n",
+		"github/config.yml.tmpl":               "blank_issues_enabled: false\n",
+		"github/change_request.yml.tmpl":       "name: Change\n",
+		"gitlab/Default.md.tmpl":               "# Merge request\n",
+		"gitlab/Bug.md.tmpl":                   "# Bug\n",
+		"gitlab/Feature.md.tmpl":               "# Feature\n",
+		"gitlab/Documentation.md.tmpl":         "# Documentation\n",
+		"gitlab/Change.md.tmpl":                "# Change\n",
 	}
 
 	for relativePath, content := range templates {
