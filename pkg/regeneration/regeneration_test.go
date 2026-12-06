@@ -14,6 +14,8 @@ import (
 	"github.com/it-timo/goboot/pkg/regeneration"
 )
 
+const windowsOS = "windows"
+
 func writeFile(root, relativePath, content string, mode os.FileMode) {
 	path := filepath.Join(root, filepath.FromSlash(relativePath))
 	Expect(os.MkdirAll(filepath.Dir(path), 0o755)).To(Succeed())
@@ -101,6 +103,57 @@ var _ = Describe("Regeneration transactions", func() {
 		info, err = os.Stat(filepath.Join(targetProject, "new", "nested"))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(info.IsDir()).To(BeTrue())
+	})
+
+	It("copies existing read-only directories before restoring their modes", func() {
+		if runtime.GOOS == windowsOS {
+			Skip("Windows does not preserve POSIX permission bits")
+		}
+
+		writeFile(targetProject, "assets/keep.txt", "user asset\n", 0o644)
+		assetsDirectory := filepath.Join(targetProject, "assets")
+		Expect(os.Chmod(assetsDirectory, 0o555)).To(Succeed())
+		DeferCleanup(func() {
+			Expect(os.Chmod(assetsDirectory, 0o755)).To(Succeed())
+		})
+		writeFile(stagedProject, "README.md", "generated\n", 0o644)
+
+		_, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(readFile(targetProject, "assets/keep.txt")).To(Equal("user asset\n"))
+
+		info, err := os.Stat(assetsDirectory)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(info.Mode().Perm()).To(Equal(os.FileMode(0o555)))
+	})
+
+	It("restores staged directory modes after populating the candidate", func() {
+		if runtime.GOOS == windowsOS {
+			Skip("Windows does not preserve POSIX permission bits")
+		}
+
+		readOnlyDirectory := filepath.Join(stagedProject, "assets")
+		Expect(os.MkdirAll(readOnlyDirectory, 0o755)).To(Succeed())
+		Expect(os.Chmod(readOnlyDirectory, 0o555)).To(Succeed())
+		DeferCleanup(func() {
+			Expect(os.Chmod(readOnlyDirectory, 0o755)).To(Succeed())
+
+			targetDirectory := filepath.Join(targetProject, "assets")
+			if _, err := os.Stat(targetDirectory); errors.Is(err, os.ErrNotExist) {
+				return
+			} else {
+				Expect(err).NotTo(HaveOccurred())
+			}
+
+			Expect(os.Chmod(targetDirectory, 0o755)).To(Succeed())
+		})
+
+		_, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+
+		info, err := os.Stat(filepath.Join(targetProject, "assets"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(info.Mode().Perm()).To(Equal(os.FileMode(0o555)))
 	})
 
 	It("produces a dry-run plan without creating the target", func() {
