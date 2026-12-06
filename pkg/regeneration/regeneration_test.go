@@ -83,6 +83,23 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(manifest.Files[1].Mode).To(Equal(uint32(0o755)))
 	})
 
+	It("normalizes a trailing separator before creating the transaction candidate", func() {
+		writeFile(stagedProject, "README.md", "generated\n", 0o644)
+		writeFile(targetProject, "notes.txt", "user-owned\n", 0o644)
+
+		request.TargetProject += string(os.PathSeparator)
+
+		plan, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Count(regeneration.ActionCreate)).To(Equal(2))
+		Expect(readFile(targetProject, "README.md")).To(Equal("generated\n"))
+		Expect(readFile(targetProject, "notes.txt")).To(Equal("user-owned\n"))
+
+		candidateDirectories, err := filepath.Glob(filepath.Join(targetProject, ".goboot-candidate-*"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(candidateDirectories).To(BeEmpty())
+	})
+
 	It("preserves empty staged directories when creating and regenerating a project", func() {
 		emptyDirectory := filepath.Join(stagedProject, "empty")
 		Expect(os.MkdirAll(emptyDirectory, 0o755)).To(Succeed())

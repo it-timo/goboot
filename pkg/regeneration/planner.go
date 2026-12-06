@@ -137,6 +137,8 @@ func validateRequest(request Request) (Request, error) {
 	}
 
 	request.Policy = policy
+	request.StagedProject = filepath.Clean(request.StagedProject)
+	request.TargetProject = filepath.Clean(request.TargetProject)
 
 	err = validateProjectPaths(request.StagedProject, request.TargetProject)
 	if err != nil {
