@@ -190,6 +190,8 @@ func (gb *GoBoot) validateProfile() error {
 }
 
 // createServiceConfig maps a service ID to its concrete config implementation.
+//
+//nolint:cyclop // Flat explicit dispatch preserves auditable service construction.
 func createServiceConfig(id, projectName string) ServiceConfig {
 	switch id {
 	case goboottypes.ServiceNameBaseProject:
@@ -208,6 +210,8 @@ func createServiceConfig(id, projectName string) ServiceConfig {
 		return newBaseDockerConfig(projectName)
 	case goboottypes.ServiceNameBaseRelease:
 		return newBaseReleaseConfig(projectName)
+	case goboottypes.ServiceNameBaseGovernance:
+		return newBaseGovernanceConfig(projectName)
 	// Extend with more cases for additional service types.
 	default:
 		return nil
