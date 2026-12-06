@@ -177,6 +177,17 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(filepath.Join(targetProject, regeneration.ManifestFileName)).NotTo(BeAnExistingFile())
 	})
 
+	It("rejects project paths that overlap through a symlinked ancestor", func() {
+		targetAlias := filepath.Join(tempDir, "target-alias")
+		Expect(os.Symlink(filepath.Dir(stagedProject), targetAlias)).To(Succeed())
+
+		request.TargetProject = filepath.Join(targetAlias, filepath.Base(stagedProject))
+		request.DryRun = true
+
+		_, err := regeneration.Apply(request)
+		Expect(err).To(MatchError(ContainSubstring("staged and target project paths must not overlap")))
+	})
+
 	It("protects files addressed through filesystem case aliases", func() {
 		writeFile(targetProject, "readme.md", "user file\n", 0o644)
 		writeFile(stagedProject, "README.md", "generated file\n", 0o644)
@@ -210,6 +221,30 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(readFile(targetProject, "README.md")).To(Equal("generated file\n"))
 	})
 
+	It("rejects staged files that alias the reserved manifest name", func() {
+		aliasPath := filepath.Join(stagedProject, ".GOBOOT-MANIFEST.YML")
+		writeFile(stagedProject, filepath.Base(aliasPath), "user file\n", 0o644)
+
+		aliasInfo, err := os.Stat(aliasPath)
+		Expect(err).NotTo(HaveOccurred())
+
+		manifestInfo, manifestErr := os.Stat(filepath.Join(stagedProject, regeneration.ManifestFileName))
+		manifestAliasesFile := manifestErr == nil && os.SameFile(aliasInfo, manifestInfo)
+
+		_, err = regeneration.Apply(request)
+		if manifestAliasesFile {
+			Expect(err).To(MatchError(ContainSubstring("case-insensitive alias of reserved regeneration manifest path")))
+			Expect(targetProject).NotTo(BeAnExistingFile())
+			Expect(readFile(stagedProject, filepath.Base(aliasPath))).To(Equal("user file\n"))
+
+			return
+		}
+
+		Expect(errors.Is(manifestErr, os.ErrNotExist)).To(BeTrue())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(readFile(targetProject, filepath.Base(aliasPath))).To(Equal("user file\n"))
+	})
+
 	It("updates an unchanged file owned by the previous manifest", func() {
 		writeFile(stagedProject, "README.md", "first\n", 0o644)
 
@@ -222,6 +257,37 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(plan.Count(regeneration.ActionUpdate)).To(Equal(2))
 		Expect(readFile(targetProject, "README.md")).To(Equal("second\n"))
+	})
+
+	It("rewrites a read-only ownership manifest", func() {
+		if runtime.GOOS == windowsOS {
+			Skip("Windows does not preserve POSIX permission bits")
+		}
+
+		if os.Geteuid() == 0 {
+			Skip("root can write through read-only file permissions")
+		}
+
+		writeFile(stagedProject, "README.md", "first\n", 0o644)
+
+		_, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+
+		manifestPath := filepath.Join(targetProject, regeneration.ManifestFileName)
+		Expect(os.Chmod(manifestPath, 0o444)).To(Succeed())
+		DeferCleanup(func() {
+			Expect(os.Chmod(manifestPath, 0o644)).To(Succeed())
+		})
+
+		writeFile(stagedProject, "README.md", "second\n", 0o644)
+
+		_, err = regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(readFile(targetProject, "README.md")).To(Equal("second\n"))
+
+		info, err := os.Stat(manifestPath)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(info.Mode().Perm()).To(Equal(os.FileMode(0o644)))
 	})
 
 	It("recognizes Windows manifest paths after moving to another platform", func() {

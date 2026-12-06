@@ -8,6 +8,9 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/it-timo/goboot/pkg/config"
+	"github.com/it-timo/goboot/pkg/goboot"
 )
 
 func withFakeGo() func() {
@@ -168,6 +171,57 @@ var _ = Describe("CLI entrypoint", func() {
 
 		err = run([]string{argConfig, configFile, "--skip-go-mod-tidy"})
 		Expect(err).To(Succeed())
+	})
+
+	It("resolves relative sibling module replacements against the configured target during tidy", func() {
+		root := GinkgoT().TempDir()
+		stagingRoot := filepath.Join(root, "staging")
+		stagedProject := filepath.Join(stagingRoot, "Generated")
+		targetRoot := filepath.Join(root, "target")
+		targetProject := filepath.Join(targetRoot, "Generated")
+		sharedModule := filepath.Join(targetRoot, "shared")
+
+		Expect(os.MkdirAll(stagedProject, 0o755)).To(Succeed())
+		Expect(os.MkdirAll(sharedModule, 0o755)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "go.mod"),
+			[]byte(`module example.com/generated
+
+go 1.21
+
+require example.com/shared v0.0.0
+
+replace example.com/shared => ../shared
+`),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "main.go"),
+			[]byte("package main\n\nimport \"example.com/shared\"\n\nfunc main() { _ = shared.Value }\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(sharedModule, "go.mod"),
+			[]byte("module example.com/shared\n\ngo 1.21\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(sharedModule, "shared.go"),
+			[]byte("package shared\n\nconst Value = \"available\"\n"),
+			0o644,
+		)).To(Succeed())
+
+		app := goboot.NewGoBoot(&config.GoBoot{
+			TargetPath:  stagingRoot,
+			ProjectName: "Generated",
+		})
+		err := app.RunGoModTidyWithTarget(true, targetProject)
+		Expect(err).NotTo(HaveOccurred())
+
+		goMod, err := os.ReadFile(filepath.Join(stagedProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(goMod)).To(ContainSubstring("replace example.com/shared => ../shared"))
+		Expect(string(goMod)).NotTo(ContainSubstring(filepath.ToSlash(sharedModule)))
 	})
 
 	It("prints a dry-run plan without changing the target", func() {

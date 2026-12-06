@@ -262,12 +262,12 @@ func scanPathTypes(projectPath string) (map[string]bool, error) {
 }
 
 func validateProjectPaths(stagedProject, targetProject string) error {
-	stagedAbsolute, err := filepath.Abs(filepath.Clean(stagedProject))
+	stagedAbsolute, err := resolvePathWithExistingAncestor(stagedProject)
 	if err != nil {
 		return fmt.Errorf("failed to resolve staged project path: %w", err)
 	}
 
-	targetAbsolute, err := filepath.Abs(filepath.Clean(targetProject))
+	targetAbsolute, err := resolvePathWithExistingAncestor(targetProject)
 	if err != nil {
 		return fmt.Errorf("failed to resolve target project path: %w", err)
 	}
@@ -277,6 +277,49 @@ func validateProjectPaths(stagedProject, targetProject string) error {
 	}
 
 	return nil
+}
+
+func resolvePathWithExistingAncestor(path string) (string, error) {
+	absolutePath, err := filepath.Abs(filepath.Clean(path))
+	if err != nil {
+		return "", fmt.Errorf("failed to make project path absolute: %w", err)
+	}
+
+	currentPath := absolutePath
+
+	var missingComponents []string
+
+	for {
+		resolvedPath, resolveErr := filepath.EvalSymlinks(currentPath)
+		if resolveErr == nil {
+			for index := len(missingComponents) - 1; index >= 0; index-- {
+				resolvedPath = filepath.Join(resolvedPath, missingComponents[index])
+			}
+
+			return filepath.Clean(resolvedPath), nil
+		}
+
+		if !errors.Is(resolveErr, os.ErrNotExist) {
+			return "", fmt.Errorf("failed to resolve project path component %q: %w", currentPath, resolveErr)
+		}
+
+		_, lstatErr := os.Lstat(currentPath)
+		if lstatErr == nil {
+			return "", fmt.Errorf("failed to resolve existing path component %q: %w", currentPath, resolveErr)
+		}
+
+		if !errors.Is(lstatErr, os.ErrNotExist) {
+			return "", fmt.Errorf("failed to inspect project path component %q: %w", currentPath, lstatErr)
+		}
+
+		parentPath := filepath.Dir(currentPath)
+		if parentPath == currentPath {
+			return "", fmt.Errorf("failed to resolve project path ancestor %q: %w", currentPath, resolveErr)
+		}
+
+		missingComponents = append(missingComponents, filepath.Base(currentPath))
+		currentPath = parentPath
+	}
 }
 
 func projectPathsOverlap(firstPath, secondPath string) bool {
@@ -325,40 +368,14 @@ func scanProject(projectPath string) (map[string]fileState, error) {
 			return walkErr
 		}
 
-		if entry.Type()&os.ModeSymlink != 0 {
-			return fmt.Errorf("symbolic links are not supported in regeneration trees: %q", path)
-		}
-
-		if entry.IsDir() {
-			return nil
-		}
-
-		info, err := entry.Info()
-		if err != nil {
-			return fmt.Errorf("failed to inspect project entry: %w", err)
-		}
-
-		if !info.Mode().IsRegular() {
-			return fmt.Errorf("non-regular files are not supported in regeneration trees: %q", path)
-		}
-
-		relativePath, err := filepath.Rel(projectPath, path)
-		if err != nil {
-			return fmt.Errorf("failed to resolve project file path: %w", err)
-		}
-
-		relativePath = filepath.ToSlash(relativePath)
-
-		if relativePath == ManifestFileName {
-			return nil
-		}
-
-		digest, err := fileDigest(path)
+		relativePath, state, include, err := scanProjectEntry(projectPath, path, entry)
 		if err != nil {
 			return err
 		}
 
-		files[relativePath] = fileState{digest: digest, mode: info.Mode().Perm()}
+		if include {
+			files[relativePath] = state
+		}
 
 		return nil
 	})
@@ -367,6 +384,106 @@ func scanProject(projectPath string) (map[string]fileState, error) {
 	}
 
 	return files, nil
+}
+
+func scanProjectEntry(
+	projectPath string,
+	path string,
+	entry fs.DirEntry,
+) (string, fileState, bool, error) {
+	if entry.Type()&os.ModeSymlink != 0 {
+		return "", fileState{}, false, fmt.Errorf(
+			"symbolic links are not supported in regeneration trees: %q",
+			path,
+		)
+	}
+
+	relativePath, err := filepath.Rel(projectPath, path)
+	if err != nil {
+		return "", fileState{}, false, fmt.Errorf("failed to resolve project file path: %w", err)
+	}
+
+	relativePath = filepath.ToSlash(relativePath)
+
+	skip, err := skipReservedManifestEntry(projectPath, path, relativePath, entry)
+	if err != nil {
+		return "", fileState{}, false, err
+	}
+
+	if skip {
+		return "", fileState{}, false, nil
+	}
+
+	if entry.IsDir() {
+		return "", fileState{}, false, nil
+	}
+
+	info, err := entry.Info()
+	if err != nil {
+		return "", fileState{}, false, fmt.Errorf("failed to inspect project entry: %w", err)
+	}
+
+	if !info.Mode().IsRegular() {
+		return "", fileState{}, false, fmt.Errorf("non-regular files are not supported in regeneration trees: %q", path)
+	}
+
+	digest, err := fileDigest(path)
+	if err != nil {
+		return "", fileState{}, false, err
+	}
+
+	return relativePath, fileState{digest: digest, mode: info.Mode().Perm()}, true, nil
+}
+
+func skipReservedManifestEntry(
+	projectPath string,
+	path string,
+	relativePath string,
+	entry fs.DirEntry,
+) (bool, error) {
+	if relativePath == ManifestFileName {
+		if entry.IsDir() {
+			return false, fmt.Errorf(
+				"reserved regeneration manifest path must be a regular file: %q",
+				path,
+			)
+		}
+
+		return true, nil
+	}
+
+	isManifestAlias, err := aliasesManifestName(projectPath, relativePath)
+	if err != nil {
+		return false, fmt.Errorf("failed to inspect reserved manifest alias %q: %w", path, err)
+	}
+
+	if isManifestAlias {
+		return false, fmt.Errorf("case-insensitive alias of reserved regeneration manifest path: %q", path)
+	}
+
+	return false, nil
+}
+
+func aliasesManifestName(projectPath, relativePath string) (bool, error) {
+	if !strings.EqualFold(relativePath, ManifestFileName) {
+		return false, nil
+	}
+
+	entryInfo, err := os.Stat(filepath.Join(projectPath, filepath.FromSlash(relativePath)))
+	if err != nil {
+		return false, fmt.Errorf("failed to inspect project entry: %w", err)
+	}
+
+	manifestInfo, err := os.Stat(filepath.Join(projectPath, ManifestFileName))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("failed to inspect manifest path: %w", err)
+	}
+
+	return os.SameFile(entryInfo, manifestInfo), nil
 }
 
 func resolveFilesystemAliases(

@@ -68,12 +68,19 @@ func prepareCandidate(request Request, prepared preparedPlan, candidatePath stri
 		return err
 	}
 
-	err = os.WriteFile(filepath.Join(candidatePath, ManifestFileName), prepared.manifestRaw, goboottypes.FilePerm)
+	manifestPath := filepath.Join(candidatePath, ManifestFileName)
+
+	err = os.Remove(manifestPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("failed to replace ownership manifest: %w", err)
+	}
+
+	err = os.WriteFile(manifestPath, prepared.manifestRaw, goboottypes.FilePerm)
 	if err != nil {
 		return fmt.Errorf("failed to write ownership manifest: %w", err)
 	}
 
-	err = os.Chmod(filepath.Join(candidatePath, ManifestFileName), goboottypes.FilePerm)
+	err = os.Chmod(manifestPath, goboottypes.FilePerm)
 	if err != nil {
 		return fmt.Errorf("failed to set ownership manifest mode: %w", err)
 	}

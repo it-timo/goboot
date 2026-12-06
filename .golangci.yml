@@ -137,6 +137,7 @@ linters:
             - github.com/rs/zerolog      #  Logging library
             - github.com/rs/zerolog/log  #  Logging library
             - golang.org/x/sys           #  Cross-platform regeneration locks
+            - golang.org/x/mod/modfile   #  Parse and preserve local module replacements
           deny:
             - pkg: "math/rand$"  #  Discourage the use of insecure random generators.
               desc: use math/rand/v2
