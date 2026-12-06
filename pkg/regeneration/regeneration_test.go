@@ -84,6 +84,28 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(manifest.Files[1].Mode).To(Equal(uint32(stagedInfo.Mode().Perm())))
 	})
 
+	It("preserves empty staged directories when creating and regenerating a project", func() {
+		emptyDirectory := filepath.Join(stagedProject, "empty")
+		Expect(os.MkdirAll(emptyDirectory, 0o755)).To(Succeed())
+
+		_, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+
+		info, err := os.Stat(filepath.Join(targetProject, "empty"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(info.IsDir()).To(BeTrue())
+
+		newEmptyDirectory := filepath.Join(stagedProject, "new", "nested")
+		Expect(os.MkdirAll(newEmptyDirectory, 0o755)).To(Succeed())
+
+		_, err = regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+
+		info, err = os.Stat(filepath.Join(targetProject, "new", "nested"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(info.IsDir()).To(BeTrue())
+	})
+
 	It("produces a dry-run plan without creating the target", func() {
 		writeFile(stagedProject, "README.md", "planned\n", 0o644)
 

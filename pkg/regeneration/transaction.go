@@ -59,6 +59,11 @@ func prepareCandidate(request Request, prepared preparedPlan, candidatePath stri
 		}
 	}
 
+	err = copyStagedDirectories(request.StagedProject, candidatePath)
+	if err != nil {
+		return err
+	}
+
 	err = applyChanges(candidatePath, request.StagedProject, prepared.plan)
 	if err != nil {
 		return err
@@ -127,6 +132,46 @@ func applyChanges(candidatePath, stagedProject string, plan Plan) error {
 		case ActionConflict:
 			return errors.New("refusing to apply a plan containing conflicts")
 		}
+	}
+
+	return nil
+}
+
+func copyStagedDirectories(stagedProject, candidatePath string) error {
+	err := filepath.WalkDir(stagedProject, func(sourcePath string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+
+		if !entry.IsDir() {
+			return nil
+		}
+
+		relativePath, err := filepath.Rel(stagedProject, sourcePath)
+		if err != nil {
+			return fmt.Errorf("failed to resolve staged directory path: %w", err)
+		}
+
+		if relativePath == "." {
+			return nil
+		}
+
+		info, err := entry.Info()
+		if err != nil {
+			return fmt.Errorf("failed to inspect staged directory: %w", err)
+		}
+
+		targetPath := filepath.Join(candidatePath, relativePath)
+
+		err = os.MkdirAll(targetPath, info.Mode().Perm())
+		if err != nil {
+			return fmt.Errorf("failed to create staged directory %q: %w", relativePath, err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("failed to preserve staged directories: %w", err)
 	}
 
 	return nil
