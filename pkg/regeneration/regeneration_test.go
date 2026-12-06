@@ -77,7 +77,7 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(manifest.Services).To(Equal([]string{"base_project", "base_test"}))
 		Expect(manifest.Files).To(HaveLen(2))
 		Expect(manifest.Files[0].Path).To(Equal("README.md"))
-		Expect(manifest.Files[1].Path).To(Equal(filepath.Join("scripts", "check.sh")))
+		Expect(manifest.Files[1].Path).To(Equal("scripts/check.sh"))
 		Expect(manifest.Files[1].Mode).To(Equal(uint32(0o755)))
 	})
 
