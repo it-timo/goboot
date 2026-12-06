@@ -167,7 +167,6 @@ func TestProjectLockSerializesConcurrentCallers(t *testing.T) {
 		t.Fatal("second caller did not acquire the project lock after release")
 	}
 }
-
 //nolint:cyclop,funlen // Exercises the transaction lock handoff and snapshot in one scenario.
 func TestCopyProjectTreeIfExistsWaitsForProjectLock(t *testing.T) {
 	t.Parallel()

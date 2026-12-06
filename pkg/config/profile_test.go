@@ -168,6 +168,37 @@ exit 0
 			}
 		})
 
+		It("preserves test failures while cleaning up coverage files", func() {
+			if runtime.GOOS == "windows" {
+				Skip("profile test commands use POSIX shell syntax")
+			}
+
+			for _, profile := range []string{goboottypes.ProfileEnterprise, goboottypes.ProfileOSS} {
+				testConfig := &config.BaseTestConfig{
+					SourcePath:     profileTestSourcePath,
+					ProjectName:    testProjectName,
+					RepoImportPath: profileTestRepoPath,
+				}
+				testConfig.SetProfile(profile)
+				Expect(testConfig.Validate()).To(Succeed())
+
+				binDir := filepath.Join(GinkgoT().TempDir(), "bin")
+				Expect(os.MkdirAll(binDir, 0o755)).To(Succeed())
+				goCommand := filepath.Join(binDir, "go")
+				script := "#!/bin/sh\nprintf coverage > coverage.txt\nexit 23\n"
+				Expect(os.WriteFile(goCommand, []byte(script), 0o755)).To(Succeed())
+
+				command := exec.Command("sh", "-c", testConfig.TestCMD) // #nosec G204 -- exercise generated test command behavior.
+				command.Dir = GinkgoT().TempDir()
+
+				command.Env = append(os.Environ(), "PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+				err := command.Run()
+				Expect(err).To(HaveOccurred())
+				Expect(command.ProcessState.ExitCode()).To(Equal(23))
+				Expect(filepath.Join(command.Dir, "coverage.txt")).NotTo(BeAnExistingFile())
+			}
+		})
+
 		It("applies profile-specific complexity thresholds", func() {
 			expectedThresholds := map[string]int{
 				goboottypes.ProfileMinimal:    20,
