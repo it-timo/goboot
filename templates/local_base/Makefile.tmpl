@@ -57,7 +57,7 @@ test:
 	@echo "No tests enabled in test config."
 {{- else }}
 {{- $test := index $tests 0 }}
-	{{ oneLine $test }}
+	{{ replace (oneLine $test) "$" "$$" }}
 {{- end }}
 
 
