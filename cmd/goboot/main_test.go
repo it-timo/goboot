@@ -4,10 +4,21 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/it-timo/goboot/pkg/config"
+	"github.com/it-timo/goboot/pkg/goboot"
+	"github.com/it-timo/goboot/pkg/regeneration"
+	"github.com/rs/zerolog"
+)
+
+const (
+	generatedProjectName = "Generated"
+	standardProfile      = "standard"
 )
 
 func withFakeGo() func() {
@@ -168,6 +179,316 @@ var _ = Describe("CLI entrypoint", func() {
 
 		err = run([]string{argConfig, configFile, "--skip-go-mod-tidy"})
 		Expect(err).To(Succeed())
+	})
+
+	It("resolves relative sibling module replacements against the configured target during tidy", func() {
+		root := GinkgoT().TempDir()
+		stagingRoot := filepath.Join(root, "staging")
+		stagedProject := filepath.Join(stagingRoot, generatedProjectName)
+		targetRoot := filepath.Join(root, "target")
+		targetProject := filepath.Join(targetRoot, generatedProjectName)
+		sharedModule := filepath.Join(targetRoot, "shared")
+
+		Expect(os.MkdirAll(stagedProject, 0o755)).To(Succeed())
+		Expect(os.MkdirAll(sharedModule, 0o755)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "go.mod"),
+			[]byte(`module example.com/generated
+
+go 1.21
+
+require example.com/shared v0.0.0
+
+replace example.com/shared => ../shared
+`),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "main.go"),
+			[]byte("package main\n\nimport \"example.com/shared\"\n\nfunc main() { _ = shared.Value }\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(sharedModule, "go.mod"),
+			[]byte("module example.com/shared\n\ngo 1.21\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(sharedModule, "shared.go"),
+			[]byte("package shared\n\nconst Value = \"available\"\n"),
+			0o644,
+		)).To(Succeed())
+
+		app := goboot.NewGoBoot(&config.GoBoot{
+			TargetPath:  stagingRoot,
+			ProjectName: generatedProjectName,
+		})
+		err := app.RunGoModTidyWithTarget(true, targetProject)
+		Expect(err).NotTo(HaveOccurred())
+
+		goMod, err := os.ReadFile(filepath.Join(stagedProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(goMod)).To(ContainSubstring("replace example.com/shared => ../shared"))
+		Expect(string(goMod)).NotTo(ContainSubstring(filepath.ToSlash(sharedModule)))
+
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "go.mod"),
+			[]byte(`module example.com/generated
+
+go 1.21
+
+require example.com/shared v0.0.0
+
+replace (
+	example.com/shared => ../shared
+)
+`),
+			0o644,
+		)).To(Succeed())
+
+		err = app.RunGoModTidyWithTarget(true, targetProject)
+		Expect(err).NotTo(HaveOccurred())
+
+		goMod, err = os.ReadFile(filepath.Join(stagedProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(goMod)).To(ContainSubstring("example.com/shared => ../shared"))
+		Expect(string(goMod)).NotTo(ContainSubstring(filepath.ToSlash(sharedModule)))
+	})
+
+	It("resolves a bare parent-directory module replacement against the configured target", func() {
+		root := GinkgoT().TempDir()
+		stagingRoot := filepath.Join(root, "staging")
+		stagedProject := filepath.Join(stagingRoot, generatedProjectName)
+		parentModule := filepath.Join(root, "target", "nested")
+		targetProject := filepath.Join(parentModule, generatedProjectName)
+
+		Expect(os.MkdirAll(stagedProject, 0o755)).To(Succeed())
+		Expect(os.MkdirAll(parentModule, 0o755)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "go.mod"),
+			[]byte(`module example.com/generated
+
+go 1.21
+
+require example.com/parent v0.0.0
+
+replace example.com/parent => ..
+`),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "main.go"),
+			[]byte("package main\n\nimport \"example.com/parent\"\n\nfunc main() { _ = parent.Value }\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(parentModule, "go.mod"),
+			[]byte("module example.com/parent\n\ngo 1.21\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(parentModule, "parent.go"),
+			[]byte("package parent\n\nconst Value = \"available\"\n"),
+			0o644,
+		)).To(Succeed())
+
+		app := goboot.NewGoBoot(&config.GoBoot{
+			TargetPath:  stagingRoot,
+			ProjectName: generatedProjectName,
+		})
+		err := app.RunGoModTidyWithTarget(true, targetProject)
+		Expect(err).NotTo(HaveOccurred())
+
+		goMod, err := os.ReadFile(filepath.Join(stagedProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(goMod)).To(ContainSubstring("replace example.com/parent => .."))
+		Expect(string(goMod)).NotTo(ContainSubstring(filepath.ToSlash(parentModule)))
+	})
+
+	It("keeps dependencies imported by retained user source during tidy", func() {
+		root := GinkgoT().TempDir()
+		stagingRoot := filepath.Join(root, "staging")
+		stagedProject := filepath.Join(stagingRoot, generatedProjectName)
+		targetRoot := filepath.Join(root, "target")
+		targetProject := filepath.Join(targetRoot, generatedProjectName)
+		sharedModule := filepath.Join(targetRoot, "shared")
+
+		Expect(os.MkdirAll(stagedProject, 0o755)).To(Succeed())
+		Expect(os.MkdirAll(targetProject, 0o755)).To(Succeed())
+		Expect(os.MkdirAll(sharedModule, 0o755)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "go.mod"),
+			[]byte(`module example.com/generated
+
+go 1.21
+
+replace example.com/shared => ../shared
+`),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "main.go"),
+			[]byte("package main\n\nfunc main() {}\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(targetProject, "user.go"),
+			[]byte("package main\n\nimport \"example.com/shared\"\n\nfunc retainedValue() string { return shared.Value }\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(sharedModule, "go.mod"),
+			[]byte("module example.com/shared\n\ngo 1.21\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(sharedModule, "shared.go"),
+			[]byte("package shared\n\nconst Value = \"available\"\n"),
+			0o644,
+		)).To(Succeed())
+
+		cfg := &config.GoBoot{
+			TargetPath:  stagingRoot,
+			ProjectName: generatedProjectName,
+			Profile:     standardProfile,
+		}
+		err := runStagedGoModTidy(
+			cfg,
+			zerolog.Nop(),
+			true,
+			stagedProject,
+			targetProject,
+			regeneration.PolicyReplace,
+			true,
+		)
+		Expect(err).NotTo(HaveOccurred())
+
+		goMod, err := os.ReadFile(filepath.Join(stagedProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(goMod)).To(ContainSubstring("require example.com/shared v0.0.0"))
+
+		_, err = regeneration.Apply(regeneration.Request{
+			StagedProject:    stagedProject,
+			TargetProject:    targetProject,
+			GeneratorVersion: version,
+			Profile:          cfg.Profile,
+			Policy:           regeneration.PolicyReplace,
+		})
+		Expect(err).NotTo(HaveOccurred())
+
+		cmd := exec.Command("go", "test")
+		cmd.Dir = targetProject
+		output, err := cmd.CombinedOutput()
+		Expect(err).NotTo(HaveOccurred(), string(output))
+	})
+
+	It("does not reclaim ownership of a preserved user-edited go.mod", func() {
+		root := GinkgoT().TempDir()
+		stagingRoot := filepath.Join(root, "staging")
+		stagedProject := filepath.Join(stagingRoot, generatedProjectName)
+		targetProject := filepath.Join(root, "target", generatedProjectName)
+		generatedGoMod := []byte("module example.com/generated\n\ngo 1.21\n")
+
+		Expect(os.MkdirAll(stagedProject, 0o755)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(stagedProject, "go.mod"), generatedGoMod, 0o644)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "main.go"),
+			[]byte("package main\n\nfunc main() {}\n"),
+			0o644,
+		)).To(Succeed())
+
+		request := regeneration.Request{
+			StagedProject:    stagedProject,
+			TargetProject:    targetProject,
+			GeneratorVersion: version,
+			Profile:          standardProfile,
+			Policy:           regeneration.PolicyReplace,
+		}
+		_, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+
+		userGoMod := append(append([]byte(nil), generatedGoMod...), []byte("\n// user customization\n")...)
+		Expect(os.WriteFile(filepath.Join(targetProject, "go.mod"), userGoMod, 0o644)).To(Succeed())
+
+		cfg := &config.GoBoot{
+			TargetPath:  stagingRoot,
+			ProjectName: generatedProjectName,
+			Profile:     standardProfile,
+		}
+		err = runStagedGoModTidy(
+			cfg,
+			zerolog.Nop(),
+			true,
+			stagedProject,
+			targetProject,
+			regeneration.PolicyPreserve,
+			true,
+		)
+		Expect(err).NotTo(HaveOccurred())
+
+		stagedGoMod, err := os.ReadFile(filepath.Join(stagedProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(stagedGoMod)).NotTo(ContainSubstring("user customization"))
+
+		request.Policy = regeneration.PolicyPreserve
+		plan, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Count(regeneration.ActionPreserve)).To(Equal(1))
+
+		request.Policy = regeneration.PolicyManaged
+		plan, err = regeneration.Apply(request)
+		Expect(regeneration.IsConflict(err)).To(BeTrue())
+		Expect(plan.Count(regeneration.ActionConflict)).To(Equal(1))
+
+		targetGoMod, err := os.ReadFile(filepath.Join(targetProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(targetGoMod)).To(ContainSubstring("user customization"))
+	})
+
+	It("prints a dry-run plan without changing the target", func() {
+		tempDir := GinkgoT().TempDir()
+		configFile := filepath.Join(tempDir, "goboot.yml")
+		targetDir := filepath.Join(tempDir, "out")
+		targetProject := filepath.Join(targetDir, "CliDryRun")
+		lockPath := filepath.Join(targetDir, ".CliDryRun.goboot.lock")
+		Expect(os.MkdirAll(targetDir, 0o755)).To(Succeed())
+
+		yamlContent, err := loadTestFixtureWithVars("cmd_goboot/goboot/minimal.yml", map[string]string{
+			fixtureProjectName: "CliDryRun",
+			fixtureTargetDir:   targetDir,
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(os.WriteFile(configFile, yamlContent, 0o644)).To(Succeed())
+
+		originalWriter := outputWriter
+		buffer := &bytes.Buffer{}
+
+		outputWriter = buffer
+		defer func() {
+			outputWriter = originalWriter
+		}()
+
+		err = run([]string{argConfig, configFile, "--dry-run"})
+		Expect(err).To(Succeed())
+		Expect(targetProject).NotTo(BeAnExistingFile())
+		Expect(lockPath).NotTo(BeAnExistingFile())
+		Expect(buffer.String()).To(ContainSubstring("CREATE\t.goboot-manifest.yml"))
+		Expect(buffer.String()).To(ContainSubstring("dry run completed"))
+	})
+
+	It("rejects an invalid regeneration-policy override", func() {
+		tempDir := GinkgoT().TempDir()
+		configFile := filepath.Join(tempDir, "goboot.yml")
+
+		yamlContent, err := loadTestFixtureWithVars("cmd_goboot/goboot/minimal.yml", map[string]string{
+			fixtureProjectName: "CliPolicy",
+			fixtureTargetDir:   filepath.Join(tempDir, "out"),
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(os.WriteFile(configFile, yamlContent, 0o644)).To(Succeed())
+
+		err = run([]string{argConfig, configFile, "--regeneration-policy", "merge"})
+		Expect(err).To(MatchError(ContainSubstring("invalid regeneration policy")))
 	})
 
 	Describe("main", func() {

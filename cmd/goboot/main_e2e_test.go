@@ -520,8 +520,7 @@ exit 0
 		Expect(err.Error()).To(ContainSubstring("failed to run go mod tidy"))
 		Expect(err.Error()).To(ContainSubstring("exit status 1"))
 
-		Expect(projectRoot).To(BeADirectory())
-		Expect(filepath.Join(projectRoot, "go.mod")).To(BeAnExistingFile())
+		Expect(projectRoot).NotTo(BeAnExistingFile())
 	})
 
 	It("fails fast when template content is not parseable", func() {
@@ -580,8 +579,8 @@ exit 0
 
 		err = run([]string{argConfig, configFile})
 		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("service registration failed"))
-		Expect(err.Error()).To(ContainSubstring("failed to create target directory"))
+		Expect(err.Error()).To(ContainSubstring("failed to apply generation transaction"))
+		Expect(err.Error()).To(ContainSubstring("failed to create target parent"))
 	})
 
 	It("fails when an enabled lint template file is missing", func() {

@@ -4,12 +4,9 @@ Package goboot provides top-level service orchestration.
 package goboot
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 
 	"github.com/it-timo/goboot/pkg/baseci"
 	"github.com/it-timo/goboot/pkg/basedocker"
@@ -87,43 +84,6 @@ func (gb *GoBoot) RunServices() error {
 	gb.log.Info().Msg("starting service execution")
 
 	return gb.ServiceMgr.runAll()
-}
-
-// RunGoModTidy runs `go mod tidy` when enabled and go.mod exists.
-func (gb *GoBoot) RunGoModTidy(execute bool) error {
-	if !execute {
-		gb.log.Debug().Msg("go mod tidy disabled")
-
-		return nil
-	}
-
-	projectRoot := filepath.Join(gb.cfg.TargetPath, gb.cfg.ProjectName)
-	goModPath := filepath.Join(projectRoot, "go.mod")
-
-	_, err := os.Stat(goModPath)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			gb.log.Debug().Str("path", goModPath).Msg("go.mod not found, skipping tidy")
-
-			return nil
-		}
-
-		return fmt.Errorf("failed to stat go.mod: %w", err)
-	}
-
-	// Run in generated project root.
-	cmd := exec.CommandContext(context.Background(), "go", "mod", "tidy")
-	cmd.Dir = projectRoot
-	gb.log.Info().Str("project_root", projectRoot).Msg("running go mod tidy")
-
-	err = cmd.Run()
-	if err != nil {
-		return fmt.Errorf("failed to run go mod tidy: %w", err)
-	}
-
-	gb.log.Info().Str("project_root", projectRoot).Msg("go mod tidy completed")
-
-	return nil
 }
 
 // registerPreServices registers services that other services depend on.
