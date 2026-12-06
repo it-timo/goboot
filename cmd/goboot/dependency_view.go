@@ -29,11 +29,13 @@ func runStagedGoModTidy(
 		return nil
 	}
 
-	stagedGoMod := filepath.Join(stagedProject, goModFileName)
-	if _, err := os.Stat(stagedGoMod); errors.Is(err, os.ErrNotExist) {
+	hasGoMod, err := stagedProjectHasGoMod(stagedProject)
+	if err != nil {
+		return err
+	}
+
+	if !hasGoMod {
 		return nil
-	} else if err != nil {
-		return fmt.Errorf("failed to inspect staged go.mod: %w", err)
 	}
 
 	request := regeneration.Request{
@@ -55,6 +57,29 @@ func runStagedGoModTidy(
 		return nil
 	}
 
+	return runDependencyView(cfg, logger, request, stagedProject, targetProject)
+}
+
+func stagedProjectHasGoMod(stagedProject string) (bool, error) {
+	_, err := os.Stat(filepath.Join(stagedProject, goModFileName))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("failed to inspect staged go.mod: %w", err)
+	}
+
+	return true, nil
+}
+
+func runDependencyView(
+	cfg *config.GoBoot,
+	logger zerolog.Logger,
+	request regeneration.Request,
+	stagedProject string,
+	targetProject string,
+) error {
 	viewRoot, err := os.MkdirTemp("", "goboot-dependency-view-*")
 	if err != nil {
 		return fmt.Errorf("failed to create dependency view: %w", err)
@@ -67,6 +92,7 @@ func runStagedGoModTidy(
 	}()
 
 	viewProject := filepath.Join(viewRoot, cfg.ProjectName)
+
 	err = copyTargetToDependencyView(targetProject, viewProject)
 	if err != nil {
 		return err
@@ -74,6 +100,7 @@ func runStagedGoModTidy(
 
 	request.TargetProject = viewProject
 	request.DryRun = false
+
 	_, err = regeneration.Apply(request)
 	if err != nil {
 		if regeneration.IsConflict(err) {
@@ -135,6 +162,7 @@ func runGoModTidyInView(
 		&viewConfig,
 		logger.With().Str("component", "dependency-resolution").Logger(),
 	)
+
 	err := viewApp.RunGoModTidyWithTarget(true, targetProject)
 	if err != nil {
 		return fmt.Errorf("failed to tidy dependency view: %w", err)
@@ -156,37 +184,73 @@ func copyTidiedModuleFile(fileName, viewProject, stagedProject string, required 
 	sourcePath := filepath.Join(viewProject, fileName)
 	targetPath := filepath.Join(stagedProject, fileName)
 
+	content, sourceMode, sourceExists, err := readDependencyModuleFile(sourcePath, fileName, required)
+	if err != nil {
+		return err
+	}
+
+	if !sourceExists {
+		return removeStagedModuleFile(targetPath, fileName)
+	}
+
+	mode, err := stagedModuleFileMode(targetPath, sourceMode)
+	if err != nil {
+		return fmt.Errorf("failed to inspect staged %s: %w", fileName, err)
+	}
+
+	return writeStagedModuleFile(targetPath, fileName, content, mode)
+}
+
+func readDependencyModuleFile(
+	sourcePath string,
+	fileName string,
+	required bool,
+) ([]byte, os.FileMode, bool, error) {
 	sourceInfo, err := os.Stat(sourcePath)
 	if errors.Is(err, os.ErrNotExist) {
 		if required {
-			return errors.New("dependency view is missing go.mod after tidy")
+			return nil, 0, false, errors.New("dependency view is missing go.mod after tidy")
 		}
 
-		err = os.Remove(targetPath)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("failed to remove staged %s: %w", fileName, err)
-		}
-
-		return nil
+		return nil, 0, false, nil
 	}
 
 	if err != nil {
-		return fmt.Errorf("failed to inspect dependency-view %s: %w", fileName, err)
+		return nil, 0, false, fmt.Errorf("failed to inspect dependency-view %s: %w", fileName, err)
 	}
 
 	content, err := os.ReadFile(sourcePath) // #nosec G304 -- fileName is a fixed module metadata name.
 	if err != nil {
-		return fmt.Errorf("failed to read dependency-view %s: %w", fileName, err)
+		return nil, 0, false, fmt.Errorf("failed to read dependency-view %s: %w", fileName, err)
 	}
 
-	mode := sourceInfo.Mode().Perm()
-	if targetInfo, statErr := os.Stat(targetPath); statErr == nil {
-		mode = targetInfo.Mode().Perm()
-	} else if !errors.Is(statErr, os.ErrNotExist) {
-		return fmt.Errorf("failed to inspect staged %s: %w", fileName, statErr)
+	return content, sourceInfo.Mode().Perm(), true, nil
+}
+
+func stagedModuleFileMode(targetPath string, sourceMode os.FileMode) (os.FileMode, error) {
+	targetInfo, err := os.Stat(targetPath)
+	if err == nil {
+		return targetInfo.Mode().Perm(), nil
 	}
 
-	err = os.Remove(targetPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return sourceMode, nil
+	}
+
+	return 0, fmt.Errorf("failed to inspect staged module file mode: %w", err)
+}
+
+func removeStagedModuleFile(targetPath, fileName string) error {
+	err := os.Remove(targetPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("failed to remove staged %s: %w", fileName, err)
+	}
+
+	return nil
+}
+
+func writeStagedModuleFile(targetPath, fileName string, content []byte, mode os.FileMode) error {
+	err := os.Remove(targetPath)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("failed to replace staged %s: %w", fileName, err)
 	}
