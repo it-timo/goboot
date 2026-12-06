@@ -177,6 +177,39 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(filepath.Join(targetProject, regeneration.ManifestFileName)).NotTo(BeAnExistingFile())
 	})
 
+	It("protects files addressed through filesystem case aliases", func() {
+		writeFile(targetProject, "readme.md", "user file\n", 0o644)
+		writeFile(stagedProject, "README.md", "generated file\n", 0o644)
+
+		_, err := os.Stat(filepath.Join(targetProject, "README.md"))
+
+		hasFilesystemAlias := err == nil
+		if err != nil {
+			Expect(errors.Is(err, os.ErrNotExist)).To(BeTrue())
+		}
+
+		plan, err := regeneration.Apply(request)
+		if hasFilesystemAlias {
+			Expect(regeneration.IsConflict(err)).To(BeTrue())
+			Expect(plan.Count(regeneration.ActionConflict)).To(Equal(1))
+			Expect(readFile(targetProject, "readme.md")).To(Equal("user file\n"))
+
+			request.Policy = regeneration.PolicyPreserve
+
+			plan, err = regeneration.Apply(request)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(plan.Count(regeneration.ActionPreserve)).To(Equal(1))
+			Expect(readFile(targetProject, "readme.md")).To(Equal("user file\n"))
+
+			return
+		}
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Count(regeneration.ActionCreate)).To(Equal(2))
+		Expect(readFile(targetProject, "readme.md")).To(Equal("user file\n"))
+		Expect(readFile(targetProject, "README.md")).To(Equal("generated file\n"))
+	})
+
 	It("updates an unchanged file owned by the previous manifest", func() {
 		writeFile(stagedProject, "README.md", "first\n", 0o644)
 
