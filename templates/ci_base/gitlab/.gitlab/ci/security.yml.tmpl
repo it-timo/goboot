@@ -26,9 +26,19 @@ dependency-policy:
 
 sbom:
   stage: security
-  image:
-    name: anchore/syft:v1.46.0
-    entrypoint: [""]
+{{- $sbomVersions := .GoVersions }}
+{{- if $sbomVersions }}
+{{- if eq .ImagePolicy "strict" }}
+  image: golang@$GO_{{ replace (index $sbomVersions 0) "." "_" }}_DIGEST
+{{- else }}
+  image: golang:{{ index $sbomVersions 0 }}
+{{- end }}
+{{- else }}
+  image: golang:latest
+{{- end }}
+  before_script:
+    - curl --fail --location --silent --show-error https://raw.githubusercontent.com/anchore/syft/v1.46.0/install.sh -o /tmp/install-syft.sh
+    - DOWNLOAD_TAG_INSTALL_SCRIPT=false sh /tmp/install-syft.sh -b /usr/local/bin v1.46.0
   script:
     - syft dir:. -o cyclonedx-json=sbom.cdx.json
   artifacts:
