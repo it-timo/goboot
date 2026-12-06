@@ -2,7 +2,9 @@ package config_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -19,7 +21,10 @@ var (
 	_ goboottypes.ProfileReceiver = (*config.BaseGovernanceConfig)(nil)
 )
 
-const profileTestRepoPath = "github.com/test/testproject"
+const (
+	profileTestRepoPath   = "github.com/test/testproject"
+	profileTestSourcePath = "templates/test_base"
+)
 
 var _ = Describe("Template profiles", func() {
 	Describe("When everything works as expected", func() {
@@ -37,7 +42,7 @@ var _ = Describe("Template profiles", func() {
 
 			for _, curCase := range cases {
 				testConfig := &config.BaseTestConfig{
-					SourcePath:     "templates/test_base",
+					SourcePath:     profileTestSourcePath,
 					ProjectName:    testProjectName,
 					RepoImportPath: profileTestRepoPath,
 				}
@@ -46,6 +51,37 @@ var _ = Describe("Template profiles", func() {
 				Expect(testConfig.Validate()).To(Succeed())
 				Expect(testConfig.UseStyle).To(Equal(curCase.style))
 				Expect(testConfig.TestCMD).To(ContainSubstring(curCase.command))
+			}
+		})
+
+		It("preserves test failures while cleaning up coverage files", func() {
+			if runtime.GOOS == "windows" {
+				Skip("profile test commands use POSIX shell syntax")
+			}
+
+			for _, profile := range []string{goboottypes.ProfileEnterprise, goboottypes.ProfileOSS} {
+				testConfig := &config.BaseTestConfig{
+					SourcePath:     profileTestSourcePath,
+					ProjectName:    testProjectName,
+					RepoImportPath: profileTestRepoPath,
+				}
+				testConfig.SetProfile(profile)
+				Expect(testConfig.Validate()).To(Succeed())
+
+				binDir := filepath.Join(GinkgoT().TempDir(), "bin")
+				Expect(os.MkdirAll(binDir, 0o755)).To(Succeed())
+				goCommand := filepath.Join(binDir, "go")
+				script := "#!/bin/sh\nprintf coverage > coverage.txt\nexit 23\n"
+				Expect(os.WriteFile(goCommand, []byte(script), 0o755)).To(Succeed())
+
+				command := exec.Command("sh", "-c", testConfig.TestCMD) // #nosec G204 -- exercise generated test command behavior.
+				command.Dir = GinkgoT().TempDir()
+
+				command.Env = append(os.Environ(), "PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+				err := command.Run()
+				Expect(err).To(HaveOccurred())
+				Expect(command.ProcessState.ExitCode()).To(Equal(23))
+				Expect(filepath.Join(command.Dir, "coverage.txt")).NotTo(BeAnExistingFile())
 			}
 		})
 
@@ -75,7 +111,7 @@ var _ = Describe("Template profiles", func() {
 
 		It("preserves explicit test settings", func() {
 			testConfig := &config.BaseTestConfig{
-				SourcePath:     "templates/test_base",
+				SourcePath:     profileTestSourcePath,
 				ProjectName:    testProjectName,
 				RepoImportPath: profileTestRepoPath,
 				UseStyle:       goboottypes.TestStyleGo,
