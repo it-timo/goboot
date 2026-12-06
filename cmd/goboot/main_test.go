@@ -16,6 +16,8 @@ import (
 	"github.com/rs/zerolog"
 )
 
+const generatedProjectName = "Generated"
+
 func withFakeGo() func() {
 	return withFakeGoScript("#!/usr/bin/env bash\nexit 0\n")
 }
@@ -179,9 +181,9 @@ var _ = Describe("CLI entrypoint", func() {
 	It("resolves relative sibling module replacements against the configured target during tidy", func() {
 		root := GinkgoT().TempDir()
 		stagingRoot := filepath.Join(root, "staging")
-		stagedProject := filepath.Join(stagingRoot, "Generated")
+		stagedProject := filepath.Join(stagingRoot, generatedProjectName)
 		targetRoot := filepath.Join(root, "target")
-		targetProject := filepath.Join(targetRoot, "Generated")
+		targetProject := filepath.Join(targetRoot, generatedProjectName)
 		sharedModule := filepath.Join(targetRoot, "shared")
 
 		Expect(os.MkdirAll(stagedProject, 0o755)).To(Succeed())
@@ -216,7 +218,7 @@ replace example.com/shared => ../shared
 
 		app := goboot.NewGoBoot(&config.GoBoot{
 			TargetPath:  stagingRoot,
-			ProjectName: "Generated",
+			ProjectName: generatedProjectName,
 		})
 		err := app.RunGoModTidyWithTarget(true, targetProject)
 		Expect(err).NotTo(HaveOccurred())
@@ -250,12 +252,62 @@ replace (
 		Expect(string(goMod)).NotTo(ContainSubstring(filepath.ToSlash(sharedModule)))
 	})
 
+	It("resolves a bare parent-directory module replacement against the configured target", func() {
+		root := GinkgoT().TempDir()
+		stagingRoot := filepath.Join(root, "staging")
+		stagedProject := filepath.Join(stagingRoot, generatedProjectName)
+		parentModule := filepath.Join(root, "target", "nested")
+		targetProject := filepath.Join(parentModule, generatedProjectName)
+
+		Expect(os.MkdirAll(stagedProject, 0o755)).To(Succeed())
+		Expect(os.MkdirAll(parentModule, 0o755)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "go.mod"),
+			[]byte(`module example.com/generated
+
+go 1.21
+
+require example.com/parent v0.0.0
+
+replace example.com/parent => ..
+`),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(stagedProject, "main.go"),
+			[]byte("package main\n\nimport \"example.com/parent\"\n\nfunc main() { _ = parent.Value }\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(parentModule, "go.mod"),
+			[]byte("module example.com/parent\n\ngo 1.21\n"),
+			0o644,
+		)).To(Succeed())
+		Expect(os.WriteFile(
+			filepath.Join(parentModule, "parent.go"),
+			[]byte("package parent\n\nconst Value = \"available\"\n"),
+			0o644,
+		)).To(Succeed())
+
+		app := goboot.NewGoBoot(&config.GoBoot{
+			TargetPath:  stagingRoot,
+			ProjectName: generatedProjectName,
+		})
+		err := app.RunGoModTidyWithTarget(true, targetProject)
+		Expect(err).NotTo(HaveOccurred())
+
+		goMod, err := os.ReadFile(filepath.Join(stagedProject, "go.mod"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(goMod)).To(ContainSubstring("replace example.com/parent => .."))
+		Expect(string(goMod)).NotTo(ContainSubstring(filepath.ToSlash(parentModule)))
+	})
+
 	It("keeps dependencies imported by retained user source during tidy", func() {
 		root := GinkgoT().TempDir()
 		stagingRoot := filepath.Join(root, "staging")
-		stagedProject := filepath.Join(stagingRoot, "Generated")
+		stagedProject := filepath.Join(stagingRoot, generatedProjectName)
 		targetRoot := filepath.Join(root, "target")
-		targetProject := filepath.Join(targetRoot, "Generated")
+		targetProject := filepath.Join(targetRoot, generatedProjectName)
 		sharedModule := filepath.Join(targetRoot, "shared")
 
 		Expect(os.MkdirAll(stagedProject, 0o755)).To(Succeed())
@@ -294,7 +346,7 @@ replace example.com/shared => ../shared
 
 		cfg := &config.GoBoot{
 			TargetPath:  stagingRoot,
-			ProjectName: "Generated",
+			ProjectName: generatedProjectName,
 			Profile:     "standard",
 		}
 		err := runStagedGoModTidy(

@@ -175,7 +175,7 @@ func rewriteExternalLocalReplacement(
 func isRelativeLocalReplacement(path string) bool {
 	path = filepath.ToSlash(path)
 
-	return strings.HasPrefix(path, "./") || strings.HasPrefix(path, "../")
+	return path == ".." || strings.HasPrefix(path, "./") || strings.HasPrefix(path, "../")
 }
 
 func isOutsideProject(path string) bool {
