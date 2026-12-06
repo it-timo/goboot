@@ -11,6 +11,8 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/it-timo/goboot/pkg/gobootutils"
 )
 
 func baseCIRepoRoot(t GinkgoTInterface) string {
@@ -100,7 +102,7 @@ var _ = Describe("CI template render-field contract", func() {
 		Expect(string(content)).To(ContainSubstring("entrypoint: [\"\"]"))
 	})
 
-	It("pins security actions and clears the Syft GitLab entrypoint", func() {
+	It("pins security actions and installs pinned Syft in the GitLab shell image", func() {
 		root := baseCIRepoRoot(GinkgoT())
 		githubTemplate, err := os.ReadFile(filepath.Join(
 			root, "templates", "ci_base", "github", ".github", "workflows", "security.yml.tmpl",
@@ -117,6 +119,29 @@ var _ = Describe("CI template render-field contract", func() {
 			root, "templates", "ci_base", "gitlab", ".gitlab", "ci", "security.yml.tmpl",
 		))
 		Expect(err).NotTo(HaveOccurred())
-		Expect(string(gitlabTemplate)).To(ContainSubstring("entrypoint: [\"\"]"))
+
+		for _, testCase := range []struct {
+			imagePolicy string
+			image       string
+		}{
+			{imagePolicy: "balanced", image: "golang:1.26.9"},
+			{imagePolicy: "strict", image: "golang@$GO_1_26_9_DIGEST"},
+		} {
+			rendered, err := gobootutils.ExecuteTemplateText("gitlab-security", string(gitlabTemplate), map[string]any{
+				"GoVersions":  []string{"1.26.9"},
+				"ImagePolicy": testCase.imagePolicy,
+				"FileScripts": map[string][]string{},
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			sections := strings.SplitN(rendered, "\nsbom:\n", 2)
+			Expect(sections).To(HaveLen(2))
+			Expect(sections[1]).To(ContainSubstring("image: " + testCase.image))
+			Expect(sections[1]).To(ContainSubstring(
+				"https://raw.githubusercontent.com/anchore/syft/v1.46.0/install.sh",
+			))
+			Expect(sections[1]).To(ContainSubstring("DOWNLOAD_TAG_INSTALL_SCRIPT=false"))
+			Expect(sections[1]).NotTo(ContainSubstring("anchore/syft:v1.46.0"))
+		}
 	})
 })
