@@ -19,11 +19,24 @@ const (
 		"mstruebing/editorconfig-checker:v3.6.1 -exclude '(\\.git|\\.idea|\\.vscode)'"
 )
 
+// Template profile IDs.
+const (
+	// ProfileMinimal selects the smallest practical lint and test baseline.
+	ProfileMinimal = "minimal"
+	// ProfileStandard selects the balanced default baseline.
+	ProfileStandard = "standard"
+	// ProfileEnterprise selects stricter team-oriented quality gates.
+	ProfileEnterprise = "enterprise"
+	// ProfileOSS selects public-project quality and documentation defaults.
+	ProfileOSS = "oss"
+)
+
 // Default test commands.
 const (
 	// DefaultGoTestCMD is the default command for running tests.
-	DefaultGoTestCMD = "go test -race -timeout=5m -coverprofile=coverage.txt " +
-		"&& go tool cover -func=coverage.txt; rm -f coverage.txt"
+	DefaultGoTestCMD = "go test -race -timeout=5m -coverprofile=coverage.txt ./... " +
+		"&& go tool cover -func=coverage.txt; test_status=$?; " +
+		"rm -f coverage.txt || exit 1; exit \"$test_status\""
 )
 
 // Default CI commands.
