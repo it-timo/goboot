@@ -250,12 +250,21 @@ var _ = Describe("Regeneration transactions", func() {
 	})
 
 	It("overwrites modified files only under the replace policy", func() {
+		if runtime.GOOS == windowsOS {
+			Skip("Windows does not preserve POSIX permission bits")
+		}
+
 		writeFile(stagedProject, "README.md", "first\n", 0o644)
 
 		_, err := regeneration.Apply(request)
 		Expect(err).NotTo(HaveOccurred())
 
 		writeFile(targetProject, "README.md", "user edit\n", 0o644)
+		targetFile := filepath.Join(targetProject, "README.md")
+		Expect(os.Chmod(targetFile, 0o444)).To(Succeed())
+		DeferCleanup(func() {
+			Expect(os.Chmod(targetFile, 0o644)).To(Succeed())
+		})
 		writeFile(stagedProject, "README.md", "replacement\n", 0o644)
 
 		request.Policy = regeneration.PolicyReplace
@@ -264,6 +273,10 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(plan.Count(regeneration.ActionUpdate)).To(Equal(2))
 		Expect(readFile(targetProject, "README.md")).To(Equal("replacement\n"))
+
+		info, err := os.Stat(targetFile)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(info.Mode().Perm()).To(Equal(os.FileMode(0o644)))
 	})
 
 	It("preserves collisions and relinquishes their ownership", func() {
