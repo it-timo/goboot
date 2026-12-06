@@ -23,10 +23,12 @@ Every enabled governance profile receives:
 
 - `CODEOWNERS` with repository-wide ownership;
 - `CONTRIBUTING.md` with local validation and review expectations;
-- `SECURITY.md` directing vulnerability reports to the provider's private channel.
+- `SECURITY.md` with provider-appropriate private disclosure instructions.
 
-Security templates deliberately do not suggest public issues or store private
-contact details in scaffold configuration.
+GitHub points to its private reporting form. GitLab recommends a confidential
+issue when available, or arranging a private channel with a CODEOWNER. These
+templates do not enable provider settings or store private contact details in
+scaffold configuration.
 
 ## Provider output
 
