@@ -3,10 +3,114 @@ package regeneration
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestApplyRejectsWorkingDirectoryInsideTarget(t *testing.T) {
+	t.Parallel()
+
+	if os.Getenv("GOBOOT_TEST_WORKING_DIRECTORY_HELPER") == "1" {
+		verifyWorkingDirectoryHelper(t)
+
+		return
+	}
+
+	stagedProject, targetProject, nestedWorkingDirectory := createWorkingDirectoryFixture(t)
+
+	for _, testCase := range []struct {
+		name         string
+		directory    string
+		relativeFile string
+	}{
+		{name: "project root", directory: targetProject, relativeFile: "keep.txt"},
+		{name: "nested directory", directory: nestedWorkingDirectory, relativeFile: "../keep.txt"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			assertWorkingDirectoryHelper(t, testCase.directory, testCase.relativeFile, stagedProject, targetProject)
+		})
+	}
+}
+
+func verifyWorkingDirectoryHelper(t *testing.T) {
+	t.Helper()
+
+	_, err := Apply(Request{
+		StagedProject:    os.Getenv("GOBOOT_TEST_STAGED_PROJECT"),
+		TargetProject:    os.Getenv("GOBOOT_TEST_TARGET_PROJECT"),
+		GeneratorVersion: "test",
+		Profile:          "standard",
+		Policy:           PolicyReplace,
+	})
+	if err == nil || !strings.Contains(err.Error(), "run Goboot from outside") {
+		t.Fatalf("Apply error = %v, want working-directory protection error", err)
+	}
+
+	if _, err := os.Getwd(); err != nil {
+		t.Fatalf("get current directory after rejected Apply: %v", err)
+	}
+
+	if _, err := os.ReadFile(os.Getenv("GOBOOT_TEST_RELATIVE_FILE")); err != nil {
+		t.Fatalf("read project file after rejected Apply: %v", err)
+	}
+}
+
+func createWorkingDirectoryFixture(t *testing.T) (string, string, string) {
+	t.Helper()
+
+	projectRoot := t.TempDir()
+	stagedProject := filepath.Join(projectRoot, "staged")
+	targetProject := filepath.Join(projectRoot, "target", "Example")
+	nestedWorkingDirectory := filepath.Join(targetProject, "nested")
+
+	if err := os.MkdirAll(stagedProject, 0o755); err != nil {
+		t.Fatalf("create staged project: %v", err)
+	}
+
+	if err := os.MkdirAll(nestedWorkingDirectory, 0o755); err != nil {
+		t.Fatalf("create target project directories: %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(stagedProject, "README.md"), []byte("generated\n"), 0o644); err != nil {
+		t.Fatalf("write staged project file: %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(targetProject, "keep.txt"), []byte("keep\n"), 0o644); err != nil {
+		t.Fatalf("write target project file: %v", err)
+	}
+
+	return stagedProject, targetProject, nestedWorkingDirectory
+}
+
+func assertWorkingDirectoryHelper(
+	t *testing.T,
+	directory string,
+	relativeFile string,
+	stagedProject string,
+	targetProject string,
+) {
+	t.Helper()
+
+	command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestApplyRejectsWorkingDirectoryInsideTarget$")
+	command.Dir = directory
+
+	command.Env = append(os.Environ(),
+		"GOBOOT_TEST_WORKING_DIRECTORY_HELPER=1",
+		"GOBOOT_TEST_TARGET_PROJECT="+targetProject,
+		"GOBOOT_TEST_STAGED_PROJECT="+stagedProject,
+		"GOBOOT_TEST_RELATIVE_FILE="+relativeFile,
+	)
+
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("helper process failed: %v\n%s", err, output)
+	}
+}
 
 func TestProjectLockSerializesConcurrentCallers(t *testing.T) {
 	t.Parallel()

@@ -65,7 +65,13 @@ func applyWithProjectLock(request Request) (Plan, error) {
 		return Plan{}, err
 	}
 
-	prepared, err := prepareValidated(request)
+	var prepared preparedPlan
+
+	err = rejectWorkingDirectoryInsideTarget(request.TargetProject)
+	if err == nil {
+		prepared, err = prepareValidated(request)
+	}
+
 	if err == nil {
 		err = applyPreparedTransaction(request, prepared)
 	}
@@ -80,6 +86,31 @@ func applyWithProjectLock(request Request) (Plan, error) {
 	}
 
 	return prepared.plan, nil
+}
+
+func rejectWorkingDirectoryInsideTarget(targetProject string) error {
+	workingDirectory, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("failed to inspect current working directory: %w", err)
+	}
+
+	workingDirectory, err = resolvePathWithExistingAncestor(workingDirectory)
+	if err != nil {
+		return fmt.Errorf("failed to resolve current working directory: %w", err)
+	}
+
+	targetProject, err = resolvePathWithExistingAncestor(targetProject)
+	if err != nil {
+		return fmt.Errorf("failed to resolve target project path: %w", err)
+	}
+
+	if pathContains(targetProject, workingDirectory) {
+		return errors.New(
+			"cannot regenerate target project from within it; run Goboot from outside the target project",
+		)
+	}
+
+	return nil
 }
 
 func applyPreparedTransaction(request Request, prepared preparedPlan) error {
