@@ -50,6 +50,10 @@ var _ = Describe("Template profiles", func() {
 				Expect(testConfig.Validate()).To(Succeed())
 				Expect(testConfig.UseStyle).To(Equal(curCase.style))
 				Expect(testConfig.TestCMD).To(ContainSubstring(curCase.command))
+
+				if curCase.profile == goboottypes.ProfileStandard {
+					Expect(testConfig.TestCMD).To(ContainSubstring("./..."))
+				}
 			}
 		})
 
@@ -58,7 +62,11 @@ var _ = Describe("Template profiles", func() {
 				Skip("profile test commands use POSIX shell syntax")
 			}
 
-			for _, profile := range []string{goboottypes.ProfileEnterprise, goboottypes.ProfileOSS} {
+			for _, profile := range []string{
+				goboottypes.ProfileStandard,
+				goboottypes.ProfileEnterprise,
+				goboottypes.ProfileOSS,
+			} {
 				testConfig := &config.BaseTestConfig{
 					SourcePath:     profileTestSourcePath,
 					ProjectName:    testProjectName,
@@ -81,6 +89,81 @@ var _ = Describe("Template profiles", func() {
 				Expect(err).To(HaveOccurred())
 				Expect(command.ProcessState.ExitCode()).To(Equal(23))
 				Expect(filepath.Join(command.Dir, "coverage.txt")).NotTo(BeAnExistingFile())
+			}
+		})
+
+		It("preserves shell variables in profile test recipes rendered to Make", func() {
+			if runtime.GOOS == "windows" {
+				Skip("Make recipes use POSIX shell syntax")
+			}
+
+			templatePath := filepath.Join("..", "..", "templates", "local_base", "Makefile.tmpl")
+			templateContent, err := os.ReadFile(templatePath)
+			Expect(err).NotTo(HaveOccurred())
+
+			for _, profile := range []string{goboottypes.ProfileEnterprise, goboottypes.ProfileOSS} {
+				testConfig := &config.BaseTestConfig{
+					SourcePath:     profileTestSourcePath,
+					ProjectName:    testProjectName,
+					RepoImportPath: profileTestRepoPath,
+				}
+				testConfig.SetProfile(profile)
+				Expect(testConfig.Validate()).To(Succeed())
+
+				rendered, err := gobootutils.ExecuteTemplateText(
+					"profile_makefile",
+					string(templateContent),
+					map[string]interface{}{
+						"ProjectName": testProjectName,
+						"MakeScripts": map[string][]string{
+							"base_test": {testConfig.TestCMD},
+						},
+					},
+				)
+				Expect(err).NotTo(HaveOccurred())
+
+				tempDir := GinkgoT().TempDir()
+				makefilePath := filepath.Join(tempDir, "Makefile")
+				Expect(os.WriteFile(makefilePath, []byte(rendered), 0o644)).To(Succeed())
+				Expect(os.WriteFile(filepath.Join(tempDir, ".version"), []byte("0.1.0\n"), 0o644)).To(Succeed())
+
+				binDir := filepath.Join(tempDir, "bin")
+				Expect(os.MkdirAll(binDir, 0o755)).To(Succeed())
+
+				fakeGo := `#!/bin/sh
+if [ "$1" = test ]; then
+	printf coverage > coverage.txt
+	exit "$TEST_EXIT_CODE"
+fi
+exit 0
+`
+				Expect(os.WriteFile(filepath.Join(binDir, "go"), []byte(fakeGo), 0o755)).To(Succeed())
+
+				for _, testCase := range []struct {
+					exitCode string
+					succeeds bool
+				}{
+					{exitCode: "0", succeeds: true},
+					{exitCode: "23", succeeds: false},
+				} {
+					command := exec.Command("make", "-f", makefilePath, "test")
+					command.Dir = tempDir
+
+					command.Env = append(
+						os.Environ(),
+						"PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"),
+						"TEST_EXIT_CODE="+testCase.exitCode,
+					)
+
+					err := command.Run()
+					if testCase.succeeds {
+						Expect(err).NotTo(HaveOccurred())
+					} else {
+						Expect(err).To(HaveOccurred())
+					}
+
+					Expect(filepath.Join(tempDir, "coverage.txt")).NotTo(BeAnExistingFile())
+				}
 			}
 		})
 
