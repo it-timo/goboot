@@ -111,6 +111,7 @@ These directories are **not yet introduced** but are part of the intended long-t
 See [`ROADMAP.md`](../ROADMAP.md) for targeted milestones.
 
 - `test/` — Additional integration/e2e harnesses
+- `benchmarks/` — Performance regression tracking
 
 ---
 
