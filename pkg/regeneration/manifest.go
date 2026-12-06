@@ -21,12 +21,21 @@ const maximumManifestMode = 0o777
 func readManifest(projectPath string) (*Manifest, error) {
 	manifestPath := filepath.Join(projectPath, ManifestFileName)
 
-	content, err := os.ReadFile(manifestPath) // #nosec G304 -- projectPath is validated by the caller.
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return &Manifest{}, nil
-		}
+	info, err := os.Lstat(manifestPath) // #nosec G703 -- validated projectPath and fixed manifest name.
+	if errors.Is(err, os.ErrNotExist) {
+		return &Manifest{}, nil
+	}
 
+	if err != nil {
+		return nil, fmt.Errorf("failed to inspect regeneration manifest: %w", err)
+	}
+
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("regeneration manifest must be a regular file: %q", manifestPath)
+	}
+
+	content, err := os.ReadFile(manifestPath) // #nosec G304,G703 -- validated projectPath and fixed manifest name.
+	if err != nil {
 		return nil, fmt.Errorf("failed to read regeneration manifest: %w", err)
 	}
 

@@ -10,6 +10,11 @@ import (
 	"time"
 )
 
+const (
+	testGeneratorVersion = "test"
+	testProfile          = "standard"
+)
+
 func TestApplyRejectsWorkingDirectoryInsideTarget(t *testing.T) {
 	t.Parallel()
 
@@ -43,8 +48,8 @@ func verifyWorkingDirectoryHelper(t *testing.T) {
 	_, err := Apply(Request{
 		StagedProject:    os.Getenv("GOBOOT_TEST_STAGED_PROJECT"),
 		TargetProject:    os.Getenv("GOBOOT_TEST_TARGET_PROJECT"),
-		GeneratorVersion: "test",
-		Profile:          "standard",
+		GeneratorVersion: testGeneratorVersion,
+		Profile:          testProfile,
 		Policy:           PolicyReplace,
 	})
 	if err == nil || !strings.Contains(err.Error(), "run Goboot from outside") {

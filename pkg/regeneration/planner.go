@@ -436,7 +436,7 @@ func scanProjectEntry(
 
 	relativePath = filepath.ToSlash(relativePath)
 
-	skip, err := skipReservedManifestEntry(projectPath, path, relativePath, entry)
+	skip, err := skipReservedManifestEntry(projectPath, path, relativePath)
 	if err != nil {
 		return "", fileState{}, false, err
 	}
@@ -470,10 +470,14 @@ func skipReservedManifestEntry(
 	projectPath string,
 	path string,
 	relativePath string,
-	entry fs.DirEntry,
 ) (bool, error) {
 	if relativePath == ManifestFileName {
-		if entry.IsDir() {
+		info, err := os.Lstat(path)
+		if err != nil {
+			return false, fmt.Errorf("failed to inspect reserved regeneration manifest path %q: %w", path, err)
+		}
+
+		if !info.Mode().IsRegular() {
 			return false, fmt.Errorf(
 				"reserved regeneration manifest path must be a regular file: %q",
 				path,
