@@ -55,21 +55,32 @@ func isPathEscapingRoot(clean string) bool {
 
 // ensurePathExists ensures a single path segment exists in root.
 func ensurePathExists(path string, root *os.Root, perm os.FileMode) error {
-	_, err := root.Stat(path)
-	if err == nil {
-		return nil // already exists.
-	}
+	info, err := root.Stat(path)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("failed to stat directory %q: %w", path, err)
+		}
 
-	if os.IsNotExist(err) {
 		err = root.Mkdir(path, perm)
-		if err != nil {
+		if err == nil {
+			return nil
+		}
+
+		if !os.IsExist(err) {
 			return fmt.Errorf("failed to create directory %q: %w", path, err)
 		}
 
-		return nil
+		info, err = root.Stat(path)
+		if err != nil {
+			return fmt.Errorf("failed to stat directory %q after concurrent creation: %w", path, err)
+		}
 	}
 
-	return fmt.Errorf("failed to stat directory %q: %w", path, err)
+	if !info.IsDir() {
+		return fmt.Errorf("path %q exists but is not a directory", path)
+	}
+
+	return nil
 }
 
 // CloseFileWithErr closes a file and intentionally ignores close errors.
