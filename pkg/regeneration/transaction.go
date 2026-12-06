@@ -186,9 +186,12 @@ func applyChanges(candidatePath, stagedProject string, plan Plan) error {
 
 		switch change.Action {
 		case ActionCreate, ActionUpdate:
-			err := copyFile(
+			targetPath := filepath.Join(candidatePath, filepath.FromSlash(change.Path))
+
+			err := applyFileChange(
+				change.Action,
 				filepath.Join(stagedProject, filepath.FromSlash(change.Path)),
-				filepath.Join(candidatePath, filepath.FromSlash(change.Path)),
+				targetPath,
 			)
 			if err != nil {
 				return fmt.Errorf("failed to apply %s for %q: %w", change.Action, change.Path, err)
@@ -206,6 +209,17 @@ func applyChanges(candidatePath, stagedProject string, plan Plan) error {
 	}
 
 	return nil
+}
+
+func applyFileChange(action Action, sourcePath, targetPath string) error {
+	if action == ActionUpdate {
+		err := os.Remove(targetPath)
+		if err != nil {
+			return fmt.Errorf("failed to remove candidate file before update: %w", err)
+		}
+	}
+
+	return copyFile(sourcePath, targetPath)
 }
 
 func copyStagedDirectories(stagedProject, candidatePath string) error {
