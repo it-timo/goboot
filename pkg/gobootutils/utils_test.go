@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -78,6 +79,49 @@ var _ = Describe("Utils Package", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(info.IsDir()).To(BeTrue())
 			})
+		})
+
+		It("tolerates concurrent creation of a shared nested directory", func() {
+			const workerCount = 32
+
+			start := make(chan struct{})
+			errs := make(chan error, workerCount)
+
+			var workers sync.WaitGroup
+
+			for range workerCount {
+				workers.Add(1)
+
+				go func() {
+					defer workers.Done()
+
+					<-start
+
+					errs <- gobootutils.EnsureDir("shared/.github", root, goboottypes.DirPerm)
+				}()
+			}
+
+			close(start)
+			workers.Wait()
+			close(errs)
+
+			for err := range errs {
+				Expect(err).NotTo(HaveOccurred())
+			}
+
+			info, err := root.Stat("shared/.github")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(info.IsDir()).To(BeTrue())
+		})
+
+		It("rejects an existing file where a directory is expected", func() {
+			file, err := root.OpenFile("not-a-directory", os.O_CREATE|os.O_WRONLY, 0o600)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(file.Close()).To(Succeed())
+
+			err = gobootutils.EnsureDir("not-a-directory", root, goboottypes.DirPerm)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("exists but is not a directory"))
 		})
 
 		Context("when path is empty or current directory", func() {
