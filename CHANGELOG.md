@@ -41,8 +41,9 @@ Changed:
 
 - The default goboot configuration enables supply-chain security generation.
 - GitLab pipelines include a security stage before release automation.
-- The root and generated-project Go baseline is 1.26.5, which includes the fix
-  for GO-2026-4970.
+- The root Go baseline is 1.26.9, which includes fixes for GO-2026-4970 and
+  GO-2026-6604. Generated projects continue to default to Go 1.26.5, which
+  includes the fix for GO-2026-4970.
 - The root security workflow includes pinned advanced CodeQL automation; the
   repository-level default setup is disabled to avoid duplicate analyses.
 
