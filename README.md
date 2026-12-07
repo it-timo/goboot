@@ -7,6 +7,7 @@ A modular, versioned scaffold for reproducible Go project generation.
 [![Test](https://github.com/it-timo/goboot/actions/workflows/test.yml/badge.svg)](https://github.com/it-timo/goboot/actions/workflows/test.yml)
 [![Lint](https://github.com/it-timo/goboot/actions/workflows/lint.yml/badge.svg)](https://github.com/it-timo/goboot/actions/workflows/lint.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/it-timo/goboot/main/badges/coverage.json)](https://github.com/it-timo/goboot/actions/workflows/test.yml)
+[![Compatibility](https://github.com/it-timo/goboot/actions/workflows/compatibility.yml/badge.svg?branch=main)](https://github.com/it-timo/goboot/actions/workflows/compatibility.yml)
 [![Security](https://github.com/it-timo/goboot/actions/workflows/security.yml/badge.svg)](https://github.com/it-timo/goboot/actions/workflows/security.yml)
 
 ---
@@ -43,6 +44,22 @@ configuration fields. Existing `sourcePath` overrides continue to work with
 release bundles. Managed regeneration tracks file ownership and stops before
 overwriting user edits. See the [CLI and configuration contract](./doc/cli-config-contract.md).
 
+## Performance
+
+The bundled `standard` GitLab example generated 59 files in **6.0 ms** on the
+reference machine. Each timing is the median of 20 runs of the compiled CLI.
+
+| Operation | Median |
+| --- | ---: |
+| Validate the root and enabled service configs | 1.3 ms |
+| Generate into a new target | 6.0 ms |
+| Regenerate an unchanged project | 7.3 ms |
+| Preview changes to an unchanged project | 6.2 ms |
+
+Measured on Linux with an AMD Ryzen 9 9950X3D, Go 1.27.4, and four workers.
+Generation timings skip `go mod tidy` and include CLI startup and local file
+operations. See the [benchmark methodology and larger workloads](./doc/performance.md).
+
 ## Core Capabilities
 
 - **Modular Service Architecture**: Logic is split into isolated services
@@ -70,8 +87,6 @@ image for mounted-workspace generation runs.
   a private-first security policy.
 - **Supply-Chain Security**: Generated CI enforces pinned vulnerability and
   license checks, emits CycloneDX SBOM artifacts, and adds CodeQL on GitHub.
-- **Measured Scale**: Template, config, and service benchmarks track generator
-  costs, while opt-in bounded parallelism accelerates independent services.
 - **Safe Regeneration**: A versioned ownership manifest, explicit collision
   policies, isolated staging, and transactional apply protect user-modified files.
 - **Stable Automation Contract**: Validation-only execution, machine-readable
