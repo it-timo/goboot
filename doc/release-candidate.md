@@ -35,7 +35,10 @@ provenance attestations for the published assets.
 Verify a checksum signature and GitHub provenance after downloading an asset:
 
 ```bash
+tag=VERSION # Replace VERSION with the downloaded release tag, including the leading v.
 cosign verify-blob \
+  --certificate-identity "https://github.com/it-timo/goboot/.github/workflows/release.yml@refs/tags/${tag}" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --bundle checksums.txt.sigstore.json \
   checksums.txt
 gh attestation verify goboot_VERSION_linux_amd64.tar.gz -R it-timo/goboot
