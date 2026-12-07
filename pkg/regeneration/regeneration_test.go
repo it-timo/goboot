@@ -470,6 +470,91 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(filepath.Join(targetProject, "README.md")).NotTo(BeAnExistingFile())
 	})
 
+	DescribeTable("rejects invalid ownership records before acting on them",
+		func(entries []regeneration.ManifestFile, expectedError string) {
+			manifest, err := yaml.Marshal(regeneration.Manifest{
+				SchemaVersion: regeneration.ManifestSchemaVersion,
+				Files:         entries,
+			})
+			Expect(err).NotTo(HaveOccurred())
+
+			writeFile(targetProject, regeneration.ManifestFileName, string(manifest), 0o644)
+			writeFile(targetProject, "notes.txt", "keep this edit", 0o644)
+			writeFile(stagedProject, "new.txt", "generated", 0o644)
+
+			_, err = regeneration.Apply(request)
+			Expect(err).To(MatchError(ContainSubstring(expectedError)))
+			Expect(readFile(targetProject, regeneration.ManifestFileName)).To(Equal(string(manifest)))
+			Expect(readFile(targetProject, "notes.txt")).To(Equal("keep this edit"))
+			Expect(filepath.Join(targetProject, "new.txt")).NotTo(BeAnExistingFile())
+		},
+		Entry("a parent-relative path", []regeneration.ManifestFile{{Path: "../outside.txt"}},
+			"invalid path in regeneration manifest"),
+		Entry("a Windows drive-relative path", []regeneration.ManifestFile{{Path: "C:outside.txt"}},
+			"invalid path in regeneration manifest"),
+		Entry("two spellings of the same portable path", []regeneration.ManifestFile{
+			{Path: "docs/readme.md", SHA256: strings.Repeat("a", 64), Mode: 0o644},
+			{Path: `docs\readme.md`, SHA256: strings.Repeat("a", 64), Mode: 0o644},
+		}, "duplicate path in regeneration manifest"),
+		Entry("an invalid digest", []regeneration.ManifestFile{{Path: "notes.txt", SHA256: "invalid"}},
+			"invalid SHA-256"),
+		Entry("a mode with unsupported bits", []regeneration.ManifestFile{
+			{Path: "notes.txt", SHA256: strings.Repeat("a", 64), Mode: 0o4644},
+		}, "invalid file mode"),
+	)
+
+	It("preserves stale files under preserve policy and drops their ownership", func() {
+		writeFile(stagedProject, "retired.txt", "generated", 0o644)
+
+		_, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(os.Remove(filepath.Join(stagedProject, "retired.txt"))).To(Succeed())
+		writeFile(targetProject, "retired.txt", "user edit", 0o644)
+
+		request.Policy = regeneration.PolicyPreserve
+
+		plan, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Count(regeneration.ActionPreserve)).To(Equal(1))
+		Expect(readFile(targetProject, "retired.txt")).To(Equal("user edit"))
+		Expect(readManifest(targetProject).Files).To(BeEmpty())
+	})
+
+	It("refuses to merge a snapshot into an existing destination", func() {
+		writeFile(stagedProject, "new.txt", "source", 0o644)
+		writeFile(targetProject, "keep.txt", "destination", 0o644)
+
+		copied, err := regeneration.CopyProjectTreeIfExists(stagedProject, targetProject)
+		Expect(err).To(MatchError(ContainSubstring("project copy destination already exists")))
+		Expect(copied).To(BeFalse())
+		Expect(readFile(targetProject, "keep.txt")).To(Equal("destination"))
+		Expect(filepath.Join(targetProject, "new.txt")).NotTo(BeAnExistingFile())
+	})
+
+	It("reports a missing snapshot source without creating the destination", func() {
+		copied, err := regeneration.CopyProjectTreeIfExists(targetProject, stagedProject)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(copied).To(BeFalse())
+
+		Expect(os.MkdirAll(filepath.Dir(targetProject), 0o755)).To(Succeed())
+
+		destination := filepath.Join(tempDir, "snapshot")
+		copied, err = regeneration.CopyProjectTreeIfExists(targetProject, destination)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(copied).To(BeFalse())
+		Expect(destination).NotTo(BeAnExistingFile())
+	})
+
+	It("rejects a project file as a snapshot source", func() {
+		writeFile(stagedProject, "not-a-directory", "user file", 0o644)
+
+		source := filepath.Join(stagedProject, "not-a-directory")
+		copied, err := regeneration.CopyProjectTreeIfExists(source, targetProject)
+		Expect(err).To(MatchError(ContainSubstring("project copy source is not a directory")))
+		Expect(copied).To(BeFalse())
+		Expect(targetProject).NotTo(BeAnExistingFile())
+	})
+
 	It("rejects symbolic links in staged or target trees", func() {
 		if runtime.GOOS == "windows" {
 			Skip("symbolic-link permissions differ on Windows")
@@ -481,6 +566,38 @@ var _ = Describe("Regeneration transactions", func() {
 		_, err := regeneration.Apply(request)
 		Expect(err).To(MatchError(ContainSubstring("symbolic links are not supported")))
 		Expect(targetProject).NotTo(BeAnExistingFile())
+	})
+
+	It("keeps the previous project when the staging directory disappears", func() {
+		writeFile(targetProject, "notes.txt", "keep this edit", 0o644)
+		Expect(os.Remove(stagedProject)).To(Succeed())
+
+		_, err := regeneration.Apply(request)
+		Expect(err).To(MatchError(ContainSubstring("failed to scan staged project")))
+		Expect(readFile(targetProject, "notes.txt")).To(Equal("keep this edit"))
+		Expect(filepath.Join(targetProject, regeneration.ManifestFileName)).NotTo(BeAnExistingFile())
+	})
+
+	It("rejects a regular file as the dry-run target without replacing it", func() {
+		writeFile(filepath.Dir(targetProject), filepath.Base(targetProject), "user file", 0o644)
+		writeFile(stagedProject, "README.md", "generated", 0o644)
+
+		request.DryRun = true
+
+		_, err := regeneration.Apply(request)
+		Expect(err).To(MatchError(ContainSubstring("target project must be a real directory")))
+		Expect(readFile(filepath.Dir(targetProject), filepath.Base(targetProject))).To(Equal("user file"))
+	})
+
+	It("refuses a directory in place of the ownership manifest", func() {
+		manifestDirectory := filepath.Join(targetProject, regeneration.ManifestFileName)
+		writeFile(manifestDirectory, "notes.txt", "user file", 0o644)
+		writeFile(stagedProject, "README.md", "generated", 0o644)
+
+		_, err := regeneration.Apply(request)
+		Expect(err).To(MatchError(ContainSubstring("reserved regeneration manifest path must be a regular file")))
+		Expect(readFile(manifestDirectory, "notes.txt")).To(Equal("user file"))
+		Expect(filepath.Join(targetProject, "README.md")).NotTo(BeAnExistingFile())
 	})
 
 	It("leaves the target untouched for path type conflicts", func() {

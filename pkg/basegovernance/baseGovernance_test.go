@@ -12,6 +12,11 @@ import (
 	"github.com/it-timo/goboot/pkg/goboottypes"
 )
 
+const (
+	conductLink       = "./CODE_OF_CONDUCT.md"
+	accessibilityLink = "./ACCESSIBILITY.md"
+)
+
 var _ = Describe("BaseGovernance", func() {
 	var (
 		targetDir     string
@@ -104,6 +109,79 @@ var _ = Describe("BaseGovernance", func() {
 		Expect(filepath.Join(issueDir, "bug_report.yml")).To(BeAnExistingFile())
 		Expect(filepath.Join(issueDir, "feature_request.yml")).NotTo(BeAnExistingFile())
 	})
+
+	DescribeTable("generates and links a code of conduct only when a contact is configured",
+		func(provider, contact string) {
+			governanceCfg.SourcePath = filepath.Join("..", "..", "templates", "governance_base")
+			governanceCfg.GitProvider = provider
+			governanceCfg.ConductContact = contact
+
+			Expect(service.SetConfig(governanceCfg)).To(Succeed())
+			Expect(service.Run()).To(Succeed())
+
+			projectDir := filepath.Join(targetDir, governanceCfg.ProjectName)
+			conductPath := filepath.Join(projectDir, "CODE_OF_CONDUCT.md")
+			contributing, err := os.ReadFile(filepath.Join(projectDir, "CONTRIBUTING.md"))
+			Expect(err).NotTo(HaveOccurred())
+
+			if contact == "" {
+				Expect(conductPath).NotTo(BeAnExistingFile())
+				Expect(string(contributing)).NotTo(ContainSubstring(conductLink))
+
+				return
+			}
+
+			conduct, err := os.ReadFile(conductPath)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(conduct)).To(ContainSubstring("Code of Conduct for " + governanceCfg.ProjectName))
+			Expect(string(conduct)).To(ContainSubstring(contact))
+			Expect(string(contributing)).To(ContainSubstring(conductLink))
+		},
+		Entry("GitHub with a reporting alias", goboottypes.GitProviderGitHub, "conduct@example.org"),
+		Entry("GitLab with a reporting form", goboottypes.GitProviderGitLab, "https://example.org/conduct"),
+		Entry("without a reporting channel", goboottypes.GitProviderGitHub, ""),
+	)
+
+	DescribeTable("links the project's accessibility statement only when configured",
+		func(provider string, accessibility *config.AccessibilityConfig) {
+			governanceCfg.SourcePath = filepath.Join("..", "..", "templates", "governance_base")
+			governanceCfg.GitProvider = provider
+			governanceCfg.Accessibility = accessibility
+
+			Expect(service.SetConfig(governanceCfg)).To(Succeed())
+			Expect(service.Run()).To(Succeed())
+
+			projectDir := filepath.Join(targetDir, governanceCfg.ProjectName)
+			statementPath := filepath.Join(projectDir, "ACCESSIBILITY.md")
+			contributing, err := os.ReadFile(filepath.Join(projectDir, "CONTRIBUTING.md"))
+			Expect(err).NotTo(HaveOccurred())
+
+			if accessibility == nil {
+				Expect(statementPath).NotTo(BeAnExistingFile())
+				Expect(string(contributing)).NotTo(ContainSubstring(accessibilityLink))
+
+				return
+			}
+
+			statement, err := os.ReadFile(statementPath)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(statement)).To(ContainSubstring(accessibility.Contact))
+			Expect(string(contributing)).To(ContainSubstring(accessibilityLink))
+
+			for _, detail := range append(accessibility.SupportedEnvironments, accessibility.KnownLimitations...) {
+				Expect(string(statement)).To(ContainSubstring(detail))
+			}
+		},
+		Entry("GitHub with support details", goboottypes.GitProviderGitHub, &config.AccessibilityConfig{
+			Contact:               "accessibility@example.org",
+			SupportedEnvironments: []string{"Linux terminals using keyboard input"},
+			KnownLimitations:      []string{"Screen reader combinations are still being evaluated."},
+		}),
+		Entry("GitLab with a contact only", goboottypes.GitProviderGitLab, &config.AccessibilityConfig{
+			Contact: "https://example.org/accessibility",
+		}),
+		Entry("GitHub without an accessibility configuration", goboottypes.GitProviderGitHub, nil),
+	)
 
 	It("returns its stable identifier", func() {
 		Expect(service.ID()).To(Equal(goboottypes.ServiceNameBaseGovernance))

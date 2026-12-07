@@ -1,7 +1,7 @@
-# 📁 Project Structure — `goboot` (v0.9.0)
+# 📁 Project Structure — `goboot`
 
-This document reflects the current repository structure for `goboot` at `v0.9.0`.
-It documents what exists now; planned additions live in [`ROADMAP.md`](../ROADMAP.md).
+This document describes the goboot repository. See the
+[roadmap](../ROADMAP.md) for planned additions.
 
 ## ✅ Implemented Directories and Files
 
@@ -140,7 +140,3 @@ This structure is:
 
 `goboot` aims to remain **predictable**, **clear**, and **scalable**,
 without overwhelming new contributors or hiding logic behind automation.
-
----
-
-_Last updated: v0.9.0 — matches real files in the repository._

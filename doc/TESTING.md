@@ -98,12 +98,13 @@ Rules:
 `make verify_dogfood` builds goboot from the real committed configuration twice
 and compares every generated file digest. `make verify_install_upgrade` builds a
 baseline revision, replaces that installed binary with the candidate, and runs
-the stable version, help, and validation operations.
+version, help, and validation checks. It also confirms that managed regeneration
+preserves a user-edited file while reporting a conflict.
 
 The `Release Candidate` workflow also builds GoReleaser snapshots, validates
-checksums and SBOM coverage, extracts a Linux archive, and executes the installed
-binary. See [`release-candidate.md`](./release-candidate.md) for the complete
-acceptance contract.
+checksums and SBOM coverage, and runs an offline generation from an extracted
+Linux archive with its bundled configs and templates. See
+[`release-candidate.md`](./release-candidate.md) for the complete acceptance contract.
 
 ### Generated Project Matrix
 

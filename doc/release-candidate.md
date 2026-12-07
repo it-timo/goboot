@@ -1,9 +1,8 @@
 # Release-Candidate Acceptance
 
-Version 0.9 turns the v1 candidate into a repeatable acceptance process. A
-release candidate is evidence that the frozen CLI and configuration contracts
-can be built, installed, upgraded, generated, and verified; it is not merely a
-version label.
+This process verifies goboot releases against the public CLI and configuration
+contracts. It exercises installation, upgrade, generation, and artifact
+verification before publishing a stable tag.
 
 ## Pull-request gate
 
@@ -12,12 +11,13 @@ The `Release Candidate` workflow runs on every pull request and requires:
 1. A current candidate binary built with the repository's pinned Go version.
 2. Replacement of a binary built from the pull request base revision.
 3. Successful `--version`, `--help`, and JSON configuration validation after
-    replacement.
+    replacement, plus a managed regeneration check for user edits.
 4. Two complete generations from the committed goboot configuration with
     byte-identical outputs.
 5. A GoReleaser snapshot for every supported OS and architecture.
 6. Valid SHA-256 checksums, archive extraction, executable smoke tests, and an
-    SBOM for each release archive.
+    SBOM for each release archive. The extracted Linux bundle must also generate
+    a project offline using the packaged templates and configs.
 7. A documentation audit covering the public CLI, performance, regeneration,
     release, supply-chain, and threat-model contracts with no stale status claim.
 
@@ -48,9 +48,9 @@ Consumers must still compare the archive digest with `checksums.txt`. A valid
 signature identifies the release workflow; it does not replace vulnerability
 assessment or local policy.
 
-## v1 candidate sequence
+## Release candidate sequence
 
-Candidate tags use `v1.0.0-rc.N`. GoReleaser marks semantic-version prerelease
+Candidate tags use `vX.Y.Z-rc.N`, such as `v1.0.0-rc.1`. GoReleaser marks semantic-version prerelease
 tags as prereleases automatically. For every candidate:
 
 - run the full branch-protection suite and release-candidate workflow;
@@ -60,11 +60,11 @@ tags as prereleases automatically. For every candidate:
 - verify checksums, Sigstore bundles, provenance, and SBOM presence;
 - record dogfood or external-repository feedback in the release notes.
 
-Promote to `v1.0.0` only when no unresolved release-blocking defect remains.
+Publish the stable tag once release-blocking defects are resolved.
 Correct a published candidate with a new `rc.N`; never replace its tag or assets.
 
-## Known pre-v1 boundary
+## Scope of verification
 
-The acceptance suite proves repository-controlled configurations and supported
-release targets. It does not claim six months of compatibility history or broad
-multi-project adoption; those remain explicit v1 exit criteria in the roadmap.
+The acceptance suite tests repository-controlled configurations and supported
+release targets. Compatibility history and multi-project adoption are tracked
+separately in the [roadmap](../ROADMAP.md).

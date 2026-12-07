@@ -1,7 +1,9 @@
 # Versioning Strategy
 
 `goboot` follows [Semantic Versioning 2.0.0](https://semver.org),
-with structured feature rollout during `v0.x.x`.
+with backward compatibility for the public contract within each stable major
+version. The [CLI and configuration contract](./cli-config-contract.md) defines
+what v1 protects and how deprecations work.
 
 ---
 
@@ -11,10 +13,9 @@ with structured feature rollout during `v0.x.x`.
 
 ---
 
-## 🔁 Pre-1.0 Logic
+## Release History
 
-Versions below `v1.0.0` represent a deliberate,
-layered rollout of features, tooling, and project hygiene.
+The v0 series introduced the features and contracts that v1 builds on.
 
 | Version Range | Purpose                                                        |
 |---------------|----------------------------------------------------------------|
@@ -30,32 +31,13 @@ layered rollout of features, tooling, and project hygiene.
 | `v0.9.x`      | Release-candidate hardening and adoption evidence              |
 | `v1.0.0`+     | Stable public CLI with backward compatibility guarantees       |
 
-The project intentionally uses `v0.x.x` **to incrementally ship working layers** —
-not as placeholders or “unstable previews.”
+## Release Rules
 
----
-
-## 🔖 Release Rules
-
-- All releases are tagged using the `vX.Y.Z` format
-- Pre-release identifiers like `-beta.1`, `-rc.1`, or `-dev.2` are allowed when necessary
-
----
-
-## 🧪 Experimental Versions (Optional)
-
-If needed, pre-release variants may follow this syntax:
-
-- `v0.6.0-beta.1`
-- `v1.0.0-rc.1`
-
-…but the main development remains within the progressive `v0.x.x` scope until `v1.0.0` is fully realized.
-
----
-
-## 🤝 Philosophy
-
-Every `v0.x.x` release is a **public and deliberate step** toward maturity, reflecting meaningful evolution.
+- Patch releases contain backward-compatible fixes.
+- Minor releases add backward-compatible functionality and may announce deprecations.
+- Major releases may change the public contract. Follow the documented
+  deprecation and migration policy before removing supported behavior.
+- Stable tags use `vX.Y.Z`. Tags such as `v1.0.0-rc.1` identify prerelease builds.
 
 ---
 

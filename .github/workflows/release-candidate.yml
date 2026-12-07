@@ -29,7 +29,7 @@ jobs:
       - name: Build release candidate
         run: |
           mkdir -p bin
-          go build -ldflags="-X main.version=v0.9.1-rc" -o bin/goboot ./cmd/goboot
+          go build -ldflags="-X main.version=$(cat .version)" -o bin/goboot ./cmd/goboot
       - name: Verify installation and upgrade
         env:
           BASELINE_REF: ${{ github.event.pull_request.base.sha || 'HEAD^' }}

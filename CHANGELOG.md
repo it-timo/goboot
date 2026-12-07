@@ -2,10 +2,25 @@
 
 All notable changes to `goboot` are tracked here.
 
-The project follows semantic versioning during the pre-1.0 rollout described in
+The project follows the semantic versioning policy described in
 [`doc/VERSIONING.md`](./doc/VERSIONING.md).
 
 ## Unreleased
+
+### v1.0.0 — Stable Public Release
+
+- Release archives include matching starter configs, templates, and schemas for
+  offline project generation. Existing local template paths remain supported.
+- The v1 compatibility policy covers CLI flags, exit codes, JSON output, and
+  YAML configuration fields.
+- Goboot has a code of conduct. Generated projects can opt in by configuring
+  their own reporting contact in `base_governance`.
+- Goboot documents accessibility support and reporting. Generated projects can
+  opt in to an accessibility statement with their own support details.
+- Release verification exercises offline generation from an extracted archive
+  and checks that regeneration protects user edits during an upgrade.
+
+## Release History
 
 ### v0.9.1 — Dependency Refresh
 

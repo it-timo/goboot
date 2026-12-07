@@ -174,6 +174,27 @@ var _ = Describe("Template helpers (rendering)", func() {
 			})
 		})
 
+		It("preserves both files when the temporary render path already exists", func() {
+			const templatePath = "collision.txt"
+
+			templateContents := []byte("Hello {{.Name}}")
+			userContents := []byte("user content")
+
+			tempPath := ".collision.txt.goboot-tmp"
+
+			Expect(gobootutils.WriteRootFile(root, templatePath, templateContents, 0o644)).To(Succeed())
+			Expect(gobootutils.WriteRootFile(root, tempPath, userContents, 0o644)).To(Succeed())
+
+			err := gobootutils.RenderTemplateToFile("collision", root, templatePath, struct{ Name string }{Name: worldName})
+			Expect(err).To(MatchError(ContainSubstring("failed creation in root")))
+
+			for path, expected := range map[string][]byte{templatePath: templateContents, tempPath: userContents} {
+				actual, err := os.ReadFile(filepath.Join(tempDir, path))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(actual).To(Equal(expected))
+			}
+		})
+
 		Context("when rendering succeeds", func() {
 			It("does not leave a temporary file behind", func() {
 				file, err := root.Create("cleanup.txt")
