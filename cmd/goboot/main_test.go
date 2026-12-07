@@ -663,25 +663,48 @@ replace example.com/shared => ../shared
 			Expect(info.IsDir()).To(BeTrue())
 		})
 
-		It("prints a JSON error and exits with the stable config status", func() {
-			defer withFakeGo()()
+		DescribeTable("uses the parsed output format for errors",
+			func(args []string, expectedCode int, expectedCategory string, wantJSON bool) {
+				buf := &bytes.Buffer{}
+				outputWriter = buf
 
-			buf := &bytes.Buffer{}
-			outputWriter = buf
+				var exitCode int
 
-			var exitCode int
+				exitFunc = func(code int) { exitCode = code }
+				os.Args = append([]string{"goboot"}, args...)
 
-			exitFunc = func(code int) { exitCode = code }
-			os.Args = []string{"goboot", argConfig, missingConfigPath, argOutput, "json"}
+				main()
 
-			main()
+				Expect(exitCode).To(Equal(expectedCode))
 
-			Expect(exitCode).To(Equal(exitConfig))
+				var result errorResult
 
-			var result errorResult
-			Expect(json.Unmarshal(buf.Bytes(), &result)).To(Succeed())
-			Expect(result.Category).To(Equal(categoryConfig))
-			Expect(result.ExitCode).To(Equal(exitConfig))
-		})
+				err := json.Unmarshal(buf.Bytes(), &result)
+				if wantJSON {
+					Expect(err).NotTo(HaveOccurred())
+					Expect(result.Category).To(Equal(expectedCategory))
+					Expect(result.ExitCode).To(Equal(expectedCode))
+
+					return
+				}
+
+				Expect(err).To(HaveOccurred())
+				Expect(buf.String()).To(ContainSubstring("failed to initialize configuration"))
+			},
+			Entry("double-dash split", []string{argOutput, "json", argConfig, missingConfigPath},
+				exitConfig, categoryConfig, true),
+			Entry("single-dash inline", []string{"-output=json", argValidate, argConfig, missingConfigPath},
+				exitConfig, categoryConfig, true),
+			Entry("single-dash split with normalization", []string{"-output", " JSON ", argConfig, missingConfigPath},
+				exitConfig, categoryConfig, true),
+			Entry("last output flag wins", []string{"--output=json", "-output=human", argConfig, missingConfigPath},
+				exitConfig, categoryConfig, false),
+			Entry("output before an invalid flag", []string{"-output=json", "--unknown-flag"},
+				exitUsage, categoryUsage, true),
+			Entry("output before the option terminator", []string{"-output=json", "--", "-output=human"},
+				exitUsage, categoryUsage, true),
+			Entry("output-like config path", []string{argConfig, "--output=json"},
+				exitConfig, categoryConfig, false),
+		)
 	})
 })

@@ -11,7 +11,7 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["cmd", "enabled"],
+        "required": ["enabled"],
         "properties": {
           "cmd": { "type": "string" },
           "enabled": { "type": "boolean" }

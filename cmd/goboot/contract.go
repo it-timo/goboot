@@ -40,6 +40,7 @@ const (
 )
 
 type commandError struct {
+	format    outputFormat
 	code      int
 	category  string
 	operation string
@@ -118,35 +119,6 @@ func operationForOptions(opts cliOptions) string {
 	return operationGenerate
 }
 
-func requestedOperation(args []string) string {
-	for _, arg := range args {
-		switch arg {
-		case "--version":
-			return operationVersion
-		case argValidate:
-			return operationValidate
-		case "--dry-run":
-			return operationDryRun
-		}
-	}
-
-	return operationGenerate
-}
-
-func requestedOutputFormat(args []string) outputFormat {
-	for index, arg := range args {
-		if strings.EqualFold(arg, "--output=json") {
-			return outputJSON
-		}
-
-		if arg == argOutput && index+1 < len(args) && strings.EqualFold(args[index+1], string(outputJSON)) {
-			return outputJSON
-		}
-	}
-
-	return outputHuman
-}
-
 func commandExitCode(err error) int {
 	var typedErr *commandError
 	if errors.As(err, &typedErr) {
@@ -174,10 +146,10 @@ func writeSuccess(opts cliOptions, result successResult) {
 	writeOutputLine(result.Message)
 }
 
-func writeCommandError(args []string, err error) {
+func writeCommandError(err error) {
 	result := errorResult{
 		Status:    "error",
-		Operation: requestedOperation(args),
+		Operation: operationGenerate,
 		Version:   version,
 		ExitCode:  commandExitCode(err),
 		Category:  categoryInternal,
@@ -185,13 +157,16 @@ func writeCommandError(args []string, err error) {
 	}
 
 	var typedErr *commandError
+	format := outputHuman
+
 	if errors.As(err, &typedErr) {
+		format = typedErr.format
 		result.Operation = typedErr.operation
 		result.Category = typedErr.category
 		result.Plan = typedErr.plan
 	}
 
-	if requestedOutputFormat(args) == outputJSON {
+	if format == outputJSON {
 		writeJSON(result)
 
 		return

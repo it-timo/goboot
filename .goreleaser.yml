@@ -25,7 +25,7 @@ sboms:
   - artifacts: archive
 binary_signs:
   - cmd: cosign
-    signature: "${artifact}.sigstore.json"
+    signature: "${artifact}_{{ .Os }}_{{ .Arch }}{{ targetVariant . }}.sigstore.json"
     args:
       - sign-blob
       - "--bundle=${signature}"

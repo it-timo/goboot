@@ -49,7 +49,12 @@ OIDC signing and attestation permissions.
 After downloading a release, verify the checksum bundle and provenance:
 
 ```bash
-cosign verify-blob --bundle checksums.txt.sigstore.json checksums.txt
+tag=VERSION # Replace VERSION with the downloaded release tag, including the leading v.
+cosign verify-blob \
+  --certificate-identity "https://github.com/it-timo/goboot/.github/workflows/release.yml@refs/tags/${tag}" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --bundle checksums.txt.sigstore.json \
+  checksums.txt
 gh attestation verify goboot_VERSION_linux_amd64.tar.gz -R it-timo/goboot
 sha256sum --check checksums.txt
 ```

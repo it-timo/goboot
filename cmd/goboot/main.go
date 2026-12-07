@@ -57,6 +57,7 @@ func writeOutputLine(msg string) {
 
 func parseCLIOptions(args []string) (cliOptions, error) {
 	flagSet := flag.NewFlagSet("goboot", flag.ContinueOnError)
+	flagSet.SetOutput(io.Discard)
 	opts := cliOptions{
 		configPath: "./configs/goboot.yml",
 		logLevel:   "info",
@@ -85,16 +86,16 @@ func parseCLIOptions(args []string) (cliOptions, error) {
 			return cliOptions{}, flag.ErrHelp
 		}
 
-		return cliOptions{}, fmt.Errorf("failed to parse flags: %w", err)
+		return opts, fmt.Errorf("failed to parse flags: %w", err)
 	}
 
 	if flagSet.NArg() != 0 {
-		return cliOptions{}, fmt.Errorf("unexpected positional arguments: %v", flagSet.Args())
+		return opts, fmt.Errorf("unexpected positional arguments: %v", flagSet.Args())
 	}
 
 	err = validateCLIOptions(opts)
 	if err != nil {
-		return cliOptions{}, err
+		return opts, err
 	}
 
 	return opts, nil
@@ -130,10 +131,17 @@ func run(args []string) error {
 	}
 
 	if err != nil {
-		return newCommandError(exitUsage, categoryUsage, requestedOperation(args), err, nil)
+		err = newCommandError(exitUsage, categoryUsage, operationForOptions(opts), err, nil)
+	} else {
+		err = runCommand(opts)
 	}
 
-	return runCommand(opts)
+	var commandErr *commandError
+	if errors.As(err, &commandErr) {
+		commandErr.format, _ = parseOutputFormat(opts.outputFormat)
+	}
+
+	return err
 }
 
 func runCommand(opts cliOptions) error {
@@ -379,7 +387,7 @@ func main() {
 	err := run(os.Args[1:])
 	if err != nil {
 		log.Error().Err(err).Msg("goboot failed")
-		writeCommandError(os.Args[1:], err)
+		writeCommandError(err)
 
 		exitFunc(commandExitCode(err))
 	}
