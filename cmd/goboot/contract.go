@@ -156,8 +156,9 @@ func writeCommandError(err error) {
 		Message:   err.Error(),
 	}
 
-	var typedErr *commandError
 	format := outputHuman
+
+	var typedErr *commandError
 
 	if errors.As(err, &typedErr) {
 		format = typedErr.format

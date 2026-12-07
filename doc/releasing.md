@@ -16,9 +16,11 @@ The service writes:
   `.github/workflows/release.yml` or `.gitlab/ci/release.yml`
 
 Linux, macOS, and Windows binaries are built for AMD64 and ARM64. Release notes
-are derived from Git history. Archives include SHA-256 checksums and SBOMs;
-binaries and the checksum manifest receive keyless Sigstore bundles, and GitHub
-publishes build-provenance attestations for the release assets.
+are derived from Git history, and GoReleaser publishes a SHA-256 checksum manifest.
+
+The goboot repository’s GitHub release also publishes archive SBOMs and
+build-provenance attestations. Its binaries and checksum manifest receive
+keyless Sigstore bundles.
 
 ## Creating a Release
 
@@ -46,7 +48,8 @@ in [`release-candidate.md`](./release-candidate.md). Snapshot builds skip signin
 because pull requests do not receive release identity; real tag releases require
 OIDC signing and attestation permissions.
 
-After downloading a release, verify the checksum bundle and provenance:
+After downloading a goboot release from GitHub, verify the checksum bundle and
+provenance:
 
 ```bash
 tag=VERSION # Replace VERSION with the downloaded release tag, including the leading v.

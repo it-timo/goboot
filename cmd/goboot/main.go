@@ -58,6 +58,7 @@ func writeOutputLine(msg string) {
 func parseCLIOptions(args []string) (cliOptions, error) {
 	flagSet := flag.NewFlagSet("goboot", flag.ContinueOnError)
 	flagSet.SetOutput(io.Discard)
+
 	opts := cliOptions{
 		configPath: "./configs/goboot.yml",
 		logLevel:   "info",
