@@ -37,8 +37,8 @@ sbom:
   image: golang:latest
 {{- end }}
   before_script:
-    - curl --fail --location --silent --show-error https://raw.githubusercontent.com/anchore/syft/v1.46.0/install.sh -o /tmp/install-syft.sh
-    - DOWNLOAD_TAG_INSTALL_SCRIPT=false sh /tmp/install-syft.sh -b /usr/local/bin v1.46.0
+    - curl --fail --location --silent --show-error https://raw.githubusercontent.com/anchore/syft/v1.57.2/install.sh -o /tmp/install-syft.sh
+    - DOWNLOAD_TAG_INSTALL_SCRIPT=false sh /tmp/install-syft.sh -b /usr/local/bin v1.57.2
   script:
     - syft dir:. -o cyclonedx-json=sbom.cdx.json
   artifacts:

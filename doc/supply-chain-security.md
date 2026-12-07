@@ -22,7 +22,7 @@ executor compatibility.
 
 ```yaml
 sourcePath: "./templates/supplychain_base"
-govulncheckVersion: "v1.1.4"
+govulncheckVersion: "v1.10.0"
 goLicensesVersion: "v2.0.1"
 allowedLicenses:
   - "Apache-2.0"

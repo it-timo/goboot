@@ -23,9 +23,10 @@ clear service boundaries, and auditable generation behavior.
 
 ## 📁 Current State
 
-`v0.9.0` is the active release-candidate milestone. It freezes generated output
-evidence, dogfoods the real repository configuration, verifies installation and
-upgrades, and publishes signed, attested release artifacts with SBOMs.
+`v0.9.1` refreshes the Go and Node.js baselines, module dependencies, and
+pinned CI tools. The release-candidate gates introduced in `v0.9.0` verify
+generated output, installation and upgrades, and release archives.
+GitHub tag releases publish signed bundles, provenance attestations, and SBOMs.
 
 ### Core Capabilities
 
@@ -81,7 +82,7 @@ You can follow the structural milestones in [`ROADMAP.md`](./ROADMAP.md).
 
 ### Requirements
 
-- [Go 1.26.9+](https://go.dev/doc/install)
+- [Go 1.27.4+](https://go.dev/doc/install)
 - [Make](https://www.gnu.org/software/make/) for `make` targets
 - [Task](https://taskfile.dev) for `task` targets and full `verify_intro`
 - [Docker](https://www.docker.com/) for containerized lint tooling

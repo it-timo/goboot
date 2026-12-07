@@ -3,7 +3,7 @@
 # ==============================================================================
 #
 #  Required variables:
-#    - GO_1_26_DIGEST
+#    - GO_1_27_DIGEST
 #
 # ==============================================================================
 
@@ -22,8 +22,8 @@ test-branch:
       when: manual
   parallel:
     matrix:
-      - GO_VERSION: "1.26.5"
-        GO_DIGEST: $GO_1_26_DIGEST
+      - GO_VERSION: "1.27.4"
+        GO_DIGEST: $GO_1_27_DIGEST
   image: golang@${GO_DIGEST}
   script:
     - go test -race -timeout=5m -coverprofile=coverage.txt ./...
@@ -45,8 +45,8 @@ test-auto:
     - tags
   parallel:
     matrix:
-      - GO_VERSION: "1.26.5"
-        GO_DIGEST: $GO_1_26_DIGEST
+      - GO_VERSION: "1.27.4"
+        GO_DIGEST: $GO_1_27_DIGEST
   image: golang@${GO_DIGEST}
   script:
     - go test -race -timeout=5m -coverprofile=coverage.txt ./...
@@ -67,8 +67,8 @@ test-tag:
     - branches
   parallel:
     matrix:
-      - GO_VERSION: "1.26.5"
-        GO_DIGEST: $GO_1_26_DIGEST
+      - GO_VERSION: "1.27.4"
+        GO_DIGEST: $GO_1_27_DIGEST
   image: golang@${GO_DIGEST}
   script:
     - go test -race -timeout=5m -coverprofile=coverage.txt ./...

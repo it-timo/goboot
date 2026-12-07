@@ -1,5 +1,5 @@
 sourcePath: ${TEMPLATES_PROJECT_BASE}
-usedGoVersion: "1.26.5"
+usedGoVersion: "1.27.4"
 usedNodeVersion: "18.0.0"
 releaseCurrentWindow: "Q2 2026"
 releaseUpcomingWindow: "Q4 2026"

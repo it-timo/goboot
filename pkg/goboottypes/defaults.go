@@ -3,20 +3,20 @@ package goboottypes
 // Default lint commands (overridable via config).
 const (
 	// DefaultGoLintCmd is the default command for the "go" linter.
-	DefaultGoLintCmd = "{{DOCKER_RUN}} golangci/golangci-lint:v2.12.2 golangci-lint run ./..."
+	DefaultGoLintCmd = "{{DOCKER_RUN}} golangci/golangci-lint:v2.15.0 golangci-lint run ./..."
 	// DefaultYMLLintCmd is the default command for the "yaml" linter.
-	DefaultYMLLintCmd = "{{DOCKER_RUN}} pipelinecomponents/yamllint:0.35.9 yamllint ."
+	DefaultYMLLintCmd = "{{DOCKER_RUN}} pipelinecomponents/yamllint:0.35.31 yamllint ."
 	// DefaultMakeLintCmd is the default command for the "make" linter.
 	DefaultMakeLintCmd = "{{DOCKER_RUN}} cytopia/checkmake:latest-0.5 Makefile"
 	// DefaultMDLintCmd is the default command for the "md" linter.
-	DefaultMDLintCmd = "{{DOCKER_RUN}} ghcr.io/igorshubovych/markdownlint-cli:v0.48.0 markdownlint \"**/*.md\""
+	DefaultMDLintCmd = "{{DOCKER_RUN}} ghcr.io/igorshubovych/markdownlint-cli:v0.50.1 markdownlint \"**/*.md\""
 	// DefaultShellLintCmd is the default command for the "shell" linter.
-	DefaultShellLintCmd = "{{DOCKER_RUN}} koalaman/shellcheck:v0.11.0 shellcheck {{SH_FILES}}"
+	DefaultShellLintCmd = "{{DOCKER_RUN}} koalaman/shellcheck:v0.12.0 shellcheck {{SH_FILES}}"
 	// DefaultSHFMTCmd is the default command for the "shfmt" linter.
-	DefaultSHFMTCmd = "{{DOCKER_RUN}} mvdan/shfmt:v3.13.1 shfmt -d {{SH_FILES}}"
+	DefaultSHFMTCmd = "{{DOCKER_RUN}} mvdan/shfmt:v3.15.0 shfmt -d {{SH_FILES}}"
 	// DefaultEditorLintCmd is the default command for the "editor" linter.
-	DefaultEditorLintCmd = "{{DOCKER_RUN}} --entrypoint ec " +
-		"mstruebing/editorconfig-checker:v3.6.1 -exclude '(\\.git|\\.idea|\\.vscode)'"
+	DefaultEditorLintCmd = "{{DOCKER_RUN}} --entrypoint editorconfig-checker " +
+		"mstruebing/editorconfig-checker:4.0.2 -exclude '(\\.git|\\.idea|\\.vscode)'"
 )
 
 // Template profile IDs.

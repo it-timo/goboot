@@ -285,13 +285,13 @@ include:
 
 variables:
   DOCKER_HOST: unix:///var/run/docker.sock
-  GOLANGCI_LINT_IMAGE: golangci/golangci-lint:v2.12.2
-  YAMLLINT_IMAGE: pipelinecomponents/yamllint:0.35.9
-  MARKDOWNLINT_IMAGE: ghcr.io/igorshubovych/markdownlint-cli:v0.48.0
+  GOLANGCI_LINT_IMAGE: golangci/golangci-lint:v2.15.0
+  YAMLLINT_IMAGE: pipelinecomponents/yamllint:0.35.31
+  MARKDOWNLINT_IMAGE: ghcr.io/igorshubovych/markdownlint-cli:v0.50.1
   CHECKMAKE_IMAGE: cytopia/checkmake:latest-0.5
-  SHELLCHECK_IMAGE: koalaman/shellcheck:v0.11.0
-  SHFMT_IMAGE: mvdan/shfmt:v3.13.1
-  EDITORCONFIG_CHECKER_IMAGE: mstruebing/editorconfig-checker:v3.6.1
+  SHELLCHECK_IMAGE: koalaman/shellcheck:v0.12.0
+  SHFMT_IMAGE: mvdan/shfmt:v3.15.0
+  EDITORCONFIG_CHECKER_IMAGE: mstruebing/editorconfig-checker:4.0.2
 
 .lint-local:
   stage: lint
@@ -305,7 +305,7 @@ variables:
     - $DOCKER_RUN_CMD $CHECKMAKE_IMAGE Makefile
     - $DOCKER_RUN_CMD $SHELLCHECK_IMAGE -x $SH_FILES
     - $DOCKER_RUN_CMD $SHFMT_IMAGE -d -i 2 -ci $SH_FILES
-    - $DOCKER_RUN_CMD --entrypoint ec $EDITORCONFIG_CHECKER_IMAGE -exclude "(\.git|\.idea|\.gitlab-ci-local|\.gitlab-ci-local-canary.*\.yml|bin)"
+    - $DOCKER_RUN_CMD --entrypoint editorconfig-checker $EDITORCONFIG_CHECKER_IMAGE -exclude "(\.git|\.idea|\.gitlab-ci-local|\.gitlab-ci-local-canary.*\.yml|bin)"
 
 lint-branch:
   extends: .lint-local
@@ -376,7 +376,7 @@ prepull_gitlab_images() {
     fi
   done
 
-  # Include plain-image variables from versions.yml (for example DOCKER_IMAGE: "docker:24.0.5-dind"),
+  # Include plain-image variables from versions.yml (for example DOCKER_IMAGE: "docker:29.10.1-dind"),
   # but avoid non-image values like DOCKER_HOST=tcp://docker:2375.
   if [[ -f ".gitlab/ci/versions.yml" ]]; then
     version_images_raw="$(sed -n 's/^[[:space:]]*[A-Z0-9_]*_IMAGE:[[:space:]]*"\{0,1\}\([^"[:space:]]\+\)"\{0,1\}[[:space:]]*$/\1/p' ".gitlab/ci/versions.yml")"

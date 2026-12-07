@@ -7,6 +7,19 @@ The project follows semantic versioning during the pre-1.0 rollout described in
 
 ## Unreleased
 
+### v0.9.1 — Dependency Refresh
+
+Changed:
+
+- Updated the root and generated-project Go baseline to 1.27.4.
+- Updated the generated-project Node.js baseline to 26.14.0.
+- Refreshed Go modules, lint/security/release tools, GitHub Actions, and pinned CI
+  images.
+- Updated generated GitHub and GitLab workflows to use current pinned actions and
+  image digests.
+- Updated EditorConfig Checker v4 invocations to its renamed executable.
+- Refreshed configuration examples and documentation to match current defaults.
+
 ### v0.9.0 — Release Candidate Hardening
 
 Added:

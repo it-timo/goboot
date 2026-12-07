@@ -87,7 +87,7 @@ else
 fi
 
 echo "Running editorconfig-checker..."
-"${DOCKER_CMD[@]}" --entrypoint ec "${EDITORCONFIG_CHECKER_IMAGE}" -exclude '(\.git|\.idea|\.gitlab-ci-local|bin)'
+"${DOCKER_CMD[@]}" --entrypoint editorconfig-checker "${EDITORCONFIG_CHECKER_IMAGE}" -exclude '(\.git|\.idea|\.gitlab-ci-local|bin)'
 echo "editorconfig-checker passed"
 
 echo ""

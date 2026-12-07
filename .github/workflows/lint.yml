@@ -14,15 +14,15 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        # Used commit SHA for actions/checkout@v6.0.2
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        # Used commit SHA for actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Run golangci-lint
         run: |
           docker run --rm \
             -v ${{ github.workspace }}:/workdir \
             -w /workdir \
-            golangci/golangci-lint@sha256:5cceeef04e53efe1470638d4b4b4f5ceefd574955ab3941b2d9a68a8c9ad5240 \
+            golangci/golangci-lint@sha256:fbfcfd12a6f8d7f1b97b3362ca80fc2a244d46863148c73cb88e7793af96c481 \
             golangci-lint run ./...
 
       - name: Run yamllint
@@ -30,7 +30,7 @@ jobs:
           docker run --rm \
             -v ${{ github.workspace }}:/workdir \
             -w /workdir \
-            pipelinecomponents/yamllint@sha256:3e9eb9bef568b904d9222e9174a1490f4e015aef3d61e7d3e56f60035e517b79 \
+            pipelinecomponents/yamllint@sha256:644191058411517e83dc0618c734a668dda774e1e4f9bc08e46a8893743910b1 \
             yamllint .
 
       - name: Run markdownlint
@@ -38,7 +38,7 @@ jobs:
           docker run --rm \
             -v ${{ github.workspace }}:/workdir \
             -w /workdir \
-            ghcr.io/igorshubovych/markdownlint-cli@sha256:c97f19b52cf7371ff767c080e3e15c15f1cbd3336fc41aeca7a93bb2cdb9843c \
+            ghcr.io/igorshubovych/markdownlint-cli@sha256:a5c590cf2782823187f45dc49c40c0e51c7343133b0a3a49b293767e58f88767 \
             "**/*.md"
 
       - name: Run checkmake
@@ -54,7 +54,7 @@ jobs:
           docker run --rm \
             -v ${{ github.workspace }}:/workdir \
             -w /workdir \
-            koalaman/shellcheck@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x $(find . -type f -name "*.sh" -not -path "./templates/*")
 
       - name: Run shfmt
@@ -62,7 +62,7 @@ jobs:
           docker run --rm \
             -v ${{ github.workspace }}:/workdir \
             -w /workdir \
-            mvdan/shfmt@sha256:f22f3936140be1ba02d493b5d2b91d0e8b4af93fd903e7f46c477822bca4a3be \
+            mvdan/shfmt@sha256:4c931dbe323812524e4ca7bd8d845eca0733067ad89123d518d2a4aa5c886a25 \
             -d -i 2 -ci $(find . -type f -name "*.sh" -not -path "./templates/*")
 
       - name: Run editorconfig-checker
@@ -70,6 +70,6 @@ jobs:
           docker run --rm \
             -v ${{ github.workspace }}:/workdir \
             -w /workdir \
-            --entrypoint ec \
-            mstruebing/editorconfig-checker@sha256:af556694c3eb0a16b598efbe84c1171d40dfb779fdac6f01b89baedde065556f \
+            --entrypoint editorconfig-checker \
+            mstruebing/editorconfig-checker@sha256:2ba6232bfa0058f72f5f7d7816711590aa764afab1542af30b3ecb4553587918 \
             -exclude "(\.git|\.idea|\.gitlab-ci-local|bin)"

@@ -30,12 +30,12 @@ var _ = Describe("Types Package - Defaults and Constants", func() {
 
 		Context("when inspecting specific default commands", func() {
 			It("matches full golangci-lint command", func() {
-				Expect(goboottypes.DefaultGoLintCmd).To(ContainSubstring("golangci/golangci-lint:v2.12.2"))
+				Expect(goboottypes.DefaultGoLintCmd).To(ContainSubstring("golangci/golangci-lint:v2.15.0"))
 				Expect(goboottypes.DefaultGoLintCmd).To(ContainSubstring("golangci-lint run ./..."))
 			})
 
 			It("matches full yamllint command", func() {
-				Expect(goboottypes.DefaultYMLLintCmd).To(ContainSubstring("pipelinecomponents/yamllint:0.35.9"))
+				Expect(goboottypes.DefaultYMLLintCmd).To(ContainSubstring("pipelinecomponents/yamllint:0.35.31"))
 				Expect(goboottypes.DefaultYMLLintCmd).To(ContainSubstring("yamllint ."))
 			})
 
@@ -45,22 +45,22 @@ var _ = Describe("Types Package - Defaults and Constants", func() {
 			})
 
 			It("pins markdownlint docker image, mount, and pattern", func() {
-				Expect(goboottypes.DefaultMDLintCmd).To(ContainSubstring("ghcr.io/igorshubovych/markdownlint-cli:v0.48.0"))
+				Expect(goboottypes.DefaultMDLintCmd).To(ContainSubstring("ghcr.io/igorshubovych/markdownlint-cli:v0.50.1"))
 				Expect(goboottypes.DefaultMDLintCmd).To(ContainSubstring("markdownlint \"**/*.md\""))
 			})
 
 			It("pins shellcheck docker image, mount, and pattern", func() {
-				Expect(goboottypes.DefaultShellLintCmd).To(ContainSubstring("koalaman/shellcheck:v0.11.0"))
+				Expect(goboottypes.DefaultShellLintCmd).To(ContainSubstring("koalaman/shellcheck:v0.12.0"))
 				Expect(goboottypes.DefaultShellLintCmd).To(ContainSubstring("shellcheck {{SH_FILES}}"))
 			})
 
 			It("pins shfmt docker image, mount, and pattern", func() {
-				Expect(goboottypes.DefaultSHFMTCmd).To(ContainSubstring("mvdan/shfmt:v3.13.1"))
+				Expect(goboottypes.DefaultSHFMTCmd).To(ContainSubstring("mvdan/shfmt:v3.15.0"))
 				Expect(goboottypes.DefaultSHFMTCmd).To(ContainSubstring("shfmt -d {{SH_FILES}}"))
 			})
 
 			It("pins editorconfig-checker docker image, mount, and pattern", func() {
-				Expect(goboottypes.DefaultEditorLintCmd).To(ContainSubstring("mstruebing/editorconfig-checker:v3.6.1"))
+				Expect(goboottypes.DefaultEditorLintCmd).To(ContainSubstring("mstruebing/editorconfig-checker:4.0.2"))
 				Expect(goboottypes.DefaultEditorLintCmd).To(ContainSubstring("-exclude '(\\.git|\\.idea|\\.vscode)'"))
 			})
 		})

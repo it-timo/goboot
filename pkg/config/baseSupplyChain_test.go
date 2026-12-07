@@ -24,7 +24,7 @@ var _ = Describe("BaseSupplyChainConfig", func() {
 	It("fills deterministic defaults", func() {
 		Expect(supplyChain.Validate()).To(Succeed())
 		Expect(supplyChain.ID()).To(Equal(goboottypes.ServiceNameBaseSupplyChain))
-		Expect(supplyChain.GovulncheckVersion).To(Equal("v1.1.4"))
+		Expect(supplyChain.GovulncheckVersion).To(Equal("v1.10.0"))
 		Expect(supplyChain.GoLicensesVersion).To(Equal("v2.0.1"))
 		Expect(supplyChain.AllowedLicenses).To(ContainElement("Apache-2.0"))
 	})
@@ -41,7 +41,7 @@ var _ = Describe("BaseSupplyChainConfig", func() {
 		supplyChain.GovulncheckVersion = "latest"
 		Expect(supplyChain.Validate()).NotTo(Succeed())
 
-		supplyChain.GovulncheckVersion = "v1.1.4"
+		supplyChain.GovulncheckVersion = "v1.10.0"
 		supplyChain.AllowedLicenses = []string{"MIT; echo bad"}
 		Expect(supplyChain.Validate()).NotTo(Succeed())
 	})
