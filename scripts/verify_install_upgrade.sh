@@ -27,11 +27,12 @@ install -m 0755 "${TEMP_ROOT}/goboot" "${INSTALL_ROOT}/goboot"
 CANDIDATE_DIGEST="$(sha256sum "${INSTALL_ROOT}/goboot" | cut -d ' ' -f 1)"
 
 test "${BASELINE_DIGEST}" != "${CANDIDATE_DIGEST}"
-"${INSTALL_ROOT}/goboot" --version | grep -q '^goboot v0.9.1-rc$'
+VERSION_OUTPUT="$("${INSTALL_ROOT}/goboot" --version)"
+grep -q '^goboot v0.9.1-rc$' <<<"${VERSION_OUTPUT}"
 "${INSTALL_ROOT}/goboot" --help >/dev/null
 
 cd "${REPO_ROOT}"
-"${INSTALL_ROOT}/goboot" --config ./configs/goboot.yml --validate --output json |
-  grep -q '"status":"success"'
+VALIDATION_OUTPUT="$("${INSTALL_ROOT}/goboot" --config ./configs/goboot.yml --validate --output json)"
+grep -q '"status":"success"' <<<"${VALIDATION_OUTPUT}"
 
 echo "Baseline-to-candidate installation upgrade passed."

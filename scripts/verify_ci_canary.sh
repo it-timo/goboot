@@ -146,7 +146,10 @@ run_gitlab_stage_jobs() {
   local jobs_output
   local -a jobs=()
 
-  jobs_output="$(gitlab_jobs_for_stage "${stage}")"
+  jobs_output="$(
+    set -e
+    gitlab_jobs_for_stage "${stage}"
+  )"
   mapfile -t jobs <<<"${jobs_output}"
 
   for job in "${jobs[@]}"; do
@@ -243,7 +246,10 @@ mkdir -p "${ARTIFACT_DIR}"
 mkdir -p "${TOOLCACHE_DIR}"
 
 cd "${PROJECT_ROOT}"
-SELECTED_PROVIDER="$(resolve_provider_mode)"
+SELECTED_PROVIDER="$(
+  set -e
+  resolve_provider_mode
+)"
 echo "Provider mode: ${SELECTED_PROVIDER}"
 
 if [[ "${SKIP_GENERATE}" != "true" ]]; then
@@ -475,7 +481,10 @@ run_ci_suite() {
       temp_git_repo="true"
     fi
     run_gitlab_stage_jobs "${scope}" "build" "container"
-    gitlab_build_jobs="$(gitlab_jobs_for_stage "build")"
+    gitlab_build_jobs="$(
+      set -e
+      gitlab_jobs_for_stage "build"
+    )"
     if [[ -f ".gitlab/ci/container.yml" ]]; then
       if ! grep -qx "container" <<<"${gitlab_build_jobs}"; then
         echo "Error: ${scope}: .gitlab/ci/container.yml exists, but gitlab-ci-local --list did not discover build job 'container'."
@@ -488,7 +497,10 @@ run_ci_suite() {
     cleanup_runtime_dirs
     run_step "${scope}: gitlab-ci-local test" "gitlab-ci-local ${GITLAB_CI_LOCAL_SHELL_OPTS} --stage test"
     cleanup_runtime_dirs
-    lint_canary_file="$(create_gitlab_lint_canary_file)"
+    lint_canary_file="$(
+      set -e
+      create_gitlab_lint_canary_file
+    )"
     run_step "${scope}: gitlab-ci-local lint (local shell Docker)" "gitlab-ci-local --file '${lint_canary_file}' --force-shell-executor --concurrency 1 --stage lint"
     cleanup_runtime_dirs
     if [[ "${temp_git_repo}" == "true" ]]; then

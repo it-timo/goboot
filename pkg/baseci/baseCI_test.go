@@ -249,7 +249,7 @@ var _ = Describe("BaseCI Service", func() {
 			Expect(err.Error()).To(ContainSubstring("failed template render"))
 		})
 
-		It("normalizes known image tags to digest variables in strict mode", func() {
+		It("normalizes current and previous image tags to digest variables in strict mode", func() {
 			validConfig.ImagePolicy = policyStrict
 			Expect(baseCI.SetConfig(validConfig)).To(Succeed())
 
@@ -263,6 +263,12 @@ var _ = Describe("BaseCI Service", func() {
 
 			Expect(baseCI.RegisterFile(goboottypes.CIFileLint, []string{
 				commandGolangCILintDocker,
+				"docker run golangci/golangci-lint:v2.12.2",
+				"docker run pipelinecomponents/yamllint:0.35.9",
+				"docker run ghcr.io/igorshubovych/markdownlint-cli:v0.48.0",
+				"docker run koalaman/shellcheck:v0.11.0",
+				"docker run mvdan/shfmt:v3.13.1",
+				"docker run mstruebing/editorconfig-checker:v3.6.1",
 			})).To(Succeed())
 
 			Expect(baseCI.Run()).To(Succeed())
@@ -270,8 +276,15 @@ var _ = Describe("BaseCI Service", func() {
 			targetRoot := filepath.Join(tempDir, validConfig.ProjectName)
 			content, err := os.ReadFile(filepath.Join(targetRoot, ".gitlab/ci", "lint.yml"))
 			Expect(err).NotTo(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("$GOLANGCI_LINT_IMAGE"))
-			Expect(string(content)).NotTo(ContainSubstring("golangci/golangci-lint:v2.15.0"))
+			Expect(string(content)).To(Equal(
+				"{{DOCKER_RUN}} $GOLANGCI_LINT_IMAGE golangci-lint run ./...\n" +
+					"docker run $GOLANGCI_LINT_IMAGE\n" +
+					"docker run $YAMLLINT_IMAGE\n" +
+					"docker run $MARKDOWNLINT_IMAGE\n" +
+					"docker run $SHELLCHECK_IMAGE\n" +
+					"docker run $SHFMT_IMAGE\n" +
+					"docker run $EDITORCONFIG_CHECKER_IMAGE\n",
+			))
 		})
 
 		It("registers config jobs with allowFailure flags and sorted enabled job files", func() {
