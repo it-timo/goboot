@@ -21,7 +21,7 @@ var _ = Describe("BaseCI Service", func() {
 		gitProviderGitHub         = "github"
 		gitProviderGitLab         = "gitlab"
 		commandGoTest             = "go test ./..."
-		commandGolangCILintDocker = "{{DOCKER_RUN}} golangci/golangci-lint:v2.12.2 golangci-lint run ./..."
+		commandGolangCILintDocker = "{{DOCKER_RUN}} golangci/golangci-lint:v2.15.0 golangci-lint run ./..."
 		jobLint                   = "lint"
 		fileScriptsLintYMLTmplStr = `{{ range $c := index .FileScripts "lint.yml" }}{{ $c }}{{ "\n" }}{{ end }}`
 	)
@@ -42,7 +42,7 @@ var _ = Describe("BaseCI Service", func() {
 			SourcePath:  tempDir,
 			ProjectName: "testproject",
 			GitProvider: gitProviderGitLab,
-			GoVersion:   []string{"1.26.5"},
+			GoVersion:   []string{"1.27.4"},
 			AutoBranches: []string{
 				"main",
 			},
@@ -249,7 +249,7 @@ var _ = Describe("BaseCI Service", func() {
 			Expect(err.Error()).To(ContainSubstring("failed template render"))
 		})
 
-		It("normalizes known image tags to digest variables in strict mode", func() {
+		It("normalizes current and previous image tags to digest variables in strict mode", func() {
 			validConfig.ImagePolicy = policyStrict
 			Expect(baseCI.SetConfig(validConfig)).To(Succeed())
 
@@ -263,6 +263,12 @@ var _ = Describe("BaseCI Service", func() {
 
 			Expect(baseCI.RegisterFile(goboottypes.CIFileLint, []string{
 				commandGolangCILintDocker,
+				"docker run golangci/golangci-lint:v2.12.2",
+				"docker run pipelinecomponents/yamllint:0.35.9",
+				"docker run ghcr.io/igorshubovych/markdownlint-cli:v0.48.0",
+				"docker run koalaman/shellcheck:v0.11.0",
+				"docker run mvdan/shfmt:v3.13.1",
+				"docker run mstruebing/editorconfig-checker:v3.6.1",
 			})).To(Succeed())
 
 			Expect(baseCI.Run()).To(Succeed())
@@ -270,8 +276,15 @@ var _ = Describe("BaseCI Service", func() {
 			targetRoot := filepath.Join(tempDir, validConfig.ProjectName)
 			content, err := os.ReadFile(filepath.Join(targetRoot, ".gitlab/ci", "lint.yml"))
 			Expect(err).NotTo(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("$GOLANGCI_LINT_IMAGE"))
-			Expect(string(content)).NotTo(ContainSubstring("golangci/golangci-lint:v2.12.2"))
+			Expect(string(content)).To(Equal(
+				"{{DOCKER_RUN}} $GOLANGCI_LINT_IMAGE golangci-lint run ./...\n" +
+					"docker run $GOLANGCI_LINT_IMAGE\n" +
+					"docker run $YAMLLINT_IMAGE\n" +
+					"docker run $MARKDOWNLINT_IMAGE\n" +
+					"docker run $SHELLCHECK_IMAGE\n" +
+					"docker run $SHFMT_IMAGE\n" +
+					"docker run $EDITORCONFIG_CHECKER_IMAGE\n",
+			))
 		})
 
 		It("registers config jobs with allowFailure flags and sorted enabled job files", func() {
@@ -354,7 +367,7 @@ var _ = Describe("BaseCI Service", func() {
 			content, err := os.ReadFile(filepath.Join(targetRoot, ".gitlab/ci", "lint.yml"))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(string(content)).To(ContainSubstring("$GOLANGCI_LINT_IMAGE"))
-			Expect(string(content)).NotTo(ContainSubstring("golangci/golangci-lint:v2.12.2"))
+			Expect(string(content)).NotTo(ContainSubstring("golangci/golangci-lint:v2.15.0"))
 		})
 
 		It("fails when config job collides with an already registered service job", func() {
@@ -420,7 +433,7 @@ var _ = Describe("BaseCI Service", func() {
 			content, err := os.ReadFile(filepath.Join(targetRoot, ".github", "workflows", "lint.yml"))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(string(content)).To(ContainSubstring("$GOLANGCI_LINT_IMAGE"))
-			Expect(string(content)).NotTo(ContainSubstring("golangci/golangci-lint:v2.12.2"))
+			Expect(string(content)).NotTo(ContainSubstring("golangci/golangci-lint:v2.15.0"))
 		})
 
 		It("renders provider and imagePolicy combinations without template leftovers", func() {
@@ -474,7 +487,7 @@ var _ = Describe("BaseCI Service", func() {
 					SourcePath:  sourceCaseDir,
 					ProjectName: fmt.Sprintf("proj-%s-%s", curCase.provider, curCase.policy),
 					GitProvider: curCase.provider,
-					GoVersion:   []string{"1.26.5"},
+					GoVersion:   []string{"1.27.4"},
 					AutoBranches: []string{
 						"main",
 						"master",
@@ -504,7 +517,7 @@ var _ = Describe("BaseCI Service", func() {
 				if curCase.policy == policyStrict {
 					Expect(string(content)).To(ContainSubstring("$GOLANGCI_LINT_IMAGE"))
 				} else {
-					Expect(string(content)).To(ContainSubstring("golangci/golangci-lint:v2.12.2"))
+					Expect(string(content)).To(ContainSubstring("golangci/golangci-lint:v2.15.0"))
 				}
 
 				Expect(os.RemoveAll(sourceCaseDir)).To(Succeed())

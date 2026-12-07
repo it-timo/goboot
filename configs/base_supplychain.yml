@@ -3,7 +3,7 @@
 sourcePath: "./templates/supplychain_base"
 
 # Tool versions are pinned for reproducible policy checks.
-govulncheckVersion: "v1.1.4"
+govulncheckVersion: "v1.10.0"
 goLicensesVersion: "v2.0.1"
 
 # SPDX-style license identifiers accepted for Go dependencies.

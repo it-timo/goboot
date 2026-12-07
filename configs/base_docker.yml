@@ -10,7 +10,7 @@ sourcePath: "./templates/docker_base"
 # Container build settings.
 
 #  Go version used by the Dockerfile build stage.
-goVersion: "1.26.5"
+goVersion: "1.27.4"
 
 #  Runtime image used by the final Dockerfile stage.
 runtimeImage: "gcr.io/distroless/static-debian12:nonroot"

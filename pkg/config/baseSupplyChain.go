@@ -76,7 +76,7 @@ func (bs *BaseSupplyChainConfig) Validate() error {
 func (bs *BaseSupplyChainConfig) fillDefaults() {
 	bs.GovulncheckVersion = strings.TrimSpace(bs.GovulncheckVersion)
 	if bs.GovulncheckVersion == "" {
-		bs.GovulncheckVersion = "v1.1.4"
+		bs.GovulncheckVersion = "v1.10.0"
 	}
 
 	bs.GoLicensesVersion = strings.TrimSpace(bs.GoLicensesVersion)

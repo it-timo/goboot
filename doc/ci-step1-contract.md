@@ -105,8 +105,9 @@ Reasoning:
 - Config keys: lowerCamelCase (existing project style).
 - Template render fields: exported Go field names.
 - CI env vars: upper snake case.
-- Version-derived CI variable names must normalize dots: `1.26` -> `1_26`.
-  - Example: `GO_1_26_DIGEST`.
+- Generated CI digest variable names replace dots in the configured version
+  with underscores.
+  For Go `1.27.4`, the digest variable is `GO_1_27_4_DIGEST`.
 - Generated output ordering must be deterministic:
   - sort enabled job files
   - stable include order

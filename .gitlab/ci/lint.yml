@@ -46,7 +46,7 @@ lint-branch:
     # Shfmt
     - ${DOCKER_RUN_CMD} "$SHFMT_IMAGE" -d -i 2 -ci ${SH_FILES}
     # EditorConfig checker
-    - ${DOCKER_RUN_CMD} --entrypoint ec "$EDITORCONFIG_CHECKER_IMAGE" -exclude "(\.git)"
+    - ${DOCKER_RUN_CMD} --entrypoint editorconfig-checker "$EDITORCONFIG_CHECKER_IMAGE" -exclude "(\.git)"
 
 lint-auto:
   stage: lint
@@ -76,7 +76,7 @@ lint-auto:
     # Shfmt
     - ${DOCKER_RUN_CMD} "$SHFMT_IMAGE" -d -i 2 -ci ${SH_FILES}
     # EditorConfig checker
-    - ${DOCKER_RUN_CMD} --entrypoint ec "$EDITORCONFIG_CHECKER_IMAGE" -exclude "(\.git)"
+    - ${DOCKER_RUN_CMD} --entrypoint editorconfig-checker "$EDITORCONFIG_CHECKER_IMAGE" -exclude "(\.git)"
 
 lint-tag:
   stage: lint
@@ -105,4 +105,4 @@ lint-tag:
     # Shfmt
     - ${DOCKER_RUN_CMD} "$SHFMT_IMAGE" -d -i 2 -ci ${SH_FILES}
     # EditorConfig checker
-    - ${DOCKER_RUN_CMD} --entrypoint ec "$EDITORCONFIG_CHECKER_IMAGE" -exclude "(\.git)"
+    - ${DOCKER_RUN_CMD} --entrypoint editorconfig-checker "$EDITORCONFIG_CHECKER_IMAGE" -exclude "(\.git)"

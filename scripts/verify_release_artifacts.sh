@@ -26,7 +26,8 @@ LINUX_ARCHIVE="$(find "${DIST_ROOT}" -maxdepth 1 -type f -name '*_linux_amd64.ta
 test -n "${LINUX_ARCHIVE}"
 tar -xzf "${LINUX_ARCHIVE}" -C "${TEMP_ROOT}"
 test -x "${TEMP_ROOT}/goboot"
-"${TEMP_ROOT}/goboot" --version | grep -q '^goboot '
+VERSION_OUTPUT="$("${TEMP_ROOT}/goboot" --version)"
+grep -q '^goboot ' <<<"${VERSION_OUTPUT}"
 "${TEMP_ROOT}/goboot" --help >/dev/null
 
 echo "Release archives, checksums, SBOMs, and installation passed."

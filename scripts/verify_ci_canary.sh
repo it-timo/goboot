@@ -146,7 +146,10 @@ run_gitlab_stage_jobs() {
   local jobs_output
   local -a jobs=()
 
-  jobs_output="$(gitlab_jobs_for_stage "${stage}")"
+  jobs_output="$(
+    set -e
+    gitlab_jobs_for_stage "${stage}"
+  )"
   mapfile -t jobs <<<"${jobs_output}"
 
   for job in "${jobs[@]}"; do
@@ -243,7 +246,10 @@ mkdir -p "${ARTIFACT_DIR}"
 mkdir -p "${TOOLCACHE_DIR}"
 
 cd "${PROJECT_ROOT}"
-SELECTED_PROVIDER="$(resolve_provider_mode)"
+SELECTED_PROVIDER="$(
+  set -e
+  resolve_provider_mode
+)"
 echo "Provider mode: ${SELECTED_PROVIDER}"
 
 if [[ "${SKIP_GENERATE}" != "true" ]]; then
@@ -285,13 +291,13 @@ include:
 
 variables:
   DOCKER_HOST: unix:///var/run/docker.sock
-  GOLANGCI_LINT_IMAGE: golangci/golangci-lint:v2.12.2
-  YAMLLINT_IMAGE: pipelinecomponents/yamllint:0.35.9
-  MARKDOWNLINT_IMAGE: ghcr.io/igorshubovych/markdownlint-cli:v0.48.0
+  GOLANGCI_LINT_IMAGE: golangci/golangci-lint:v2.15.0
+  YAMLLINT_IMAGE: pipelinecomponents/yamllint:0.35.31
+  MARKDOWNLINT_IMAGE: ghcr.io/igorshubovych/markdownlint-cli:v0.50.1
   CHECKMAKE_IMAGE: cytopia/checkmake:latest-0.5
-  SHELLCHECK_IMAGE: koalaman/shellcheck:v0.11.0
-  SHFMT_IMAGE: mvdan/shfmt:v3.13.1
-  EDITORCONFIG_CHECKER_IMAGE: mstruebing/editorconfig-checker:v3.6.1
+  SHELLCHECK_IMAGE: koalaman/shellcheck:v0.12.0
+  SHFMT_IMAGE: mvdan/shfmt:v3.15.0
+  EDITORCONFIG_CHECKER_IMAGE: mstruebing/editorconfig-checker:4.0.2
 
 .lint-local:
   stage: lint
@@ -305,7 +311,7 @@ variables:
     - $DOCKER_RUN_CMD $CHECKMAKE_IMAGE Makefile
     - $DOCKER_RUN_CMD $SHELLCHECK_IMAGE -x $SH_FILES
     - $DOCKER_RUN_CMD $SHFMT_IMAGE -d -i 2 -ci $SH_FILES
-    - $DOCKER_RUN_CMD --entrypoint ec $EDITORCONFIG_CHECKER_IMAGE -exclude "(\.git|\.idea|\.gitlab-ci-local|\.gitlab-ci-local-canary.*\.yml|bin)"
+    - $DOCKER_RUN_CMD --entrypoint editorconfig-checker $EDITORCONFIG_CHECKER_IMAGE -exclude "(\.git|\.idea|\.gitlab-ci-local|\.gitlab-ci-local-canary.*\.yml|bin)"
 
 lint-branch:
   extends: .lint-local
@@ -376,7 +382,7 @@ prepull_gitlab_images() {
     fi
   done
 
-  # Include plain-image variables from versions.yml (for example DOCKER_IMAGE: "docker:24.0.5-dind"),
+  # Include plain-image variables from versions.yml (for example DOCKER_IMAGE: "docker:29.10.1-dind"),
   # but avoid non-image values like DOCKER_HOST=tcp://docker:2375.
   if [[ -f ".gitlab/ci/versions.yml" ]]; then
     version_images_raw="$(sed -n 's/^[[:space:]]*[A-Z0-9_]*_IMAGE:[[:space:]]*"\{0,1\}\([^"[:space:]]\+\)"\{0,1\}[[:space:]]*$/\1/p' ".gitlab/ci/versions.yml")"
@@ -475,7 +481,10 @@ run_ci_suite() {
       temp_git_repo="true"
     fi
     run_gitlab_stage_jobs "${scope}" "build" "container"
-    gitlab_build_jobs="$(gitlab_jobs_for_stage "build")"
+    gitlab_build_jobs="$(
+      set -e
+      gitlab_jobs_for_stage "build"
+    )"
     if [[ -f ".gitlab/ci/container.yml" ]]; then
       if ! grep -qx "container" <<<"${gitlab_build_jobs}"; then
         echo "Error: ${scope}: .gitlab/ci/container.yml exists, but gitlab-ci-local --list did not discover build job 'container'."
@@ -488,7 +497,10 @@ run_ci_suite() {
     cleanup_runtime_dirs
     run_step "${scope}: gitlab-ci-local test" "gitlab-ci-local ${GITLAB_CI_LOCAL_SHELL_OPTS} --stage test"
     cleanup_runtime_dirs
-    lint_canary_file="$(create_gitlab_lint_canary_file)"
+    lint_canary_file="$(
+      set -e
+      create_gitlab_lint_canary_file
+    )"
     run_step "${scope}: gitlab-ci-local lint (local shell Docker)" "gitlab-ci-local --file '${lint_canary_file}' --force-shell-executor --concurrency 1 --stage lint"
     cleanup_runtime_dirs
     if [[ "${temp_git_repo}" == "true" ]]; then

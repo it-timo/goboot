@@ -149,7 +149,7 @@ Generated projects are expected to be **lint-clean and test-passing on the first
 
 ---
 
-### v0.8.0 — Stable CLI & Configuration (Released)
+### v0.8.0 — Stable CLI & Configuration (Shipped in v0.9.0)
 
 - Freeze the v1 CLI and YAML schema
 - Configuration validation without generation
@@ -160,9 +160,7 @@ Generated projects are expected to be **lint-clean and test-passing on the first
 
 ---
 
-## In Progress
-
-### v0.9.0 — Release Candidate Hardening
+### v0.9.0 — Release Candidate Hardening (Released)
 
 - Golden-output regression suite
 - Signed binaries, provenance, checksums, and release SBOM
@@ -170,6 +168,15 @@ Generated projects are expected to be **lint-clean and test-passing on the first
 - Documented performance limits
 - Threat-model and documentation audit
 - Real-repository dogfooding and v1 release candidates
+
+---
+
+## In Progress
+
+### v0.9.1 — Dependency Refresh
+
+- Refresh Go, Node.js, Go modules, CI tooling, and pinned images
+- Sync documentation and configuration examples with the refreshed defaults
 
 ---
 

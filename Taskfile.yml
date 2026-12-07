@@ -46,7 +46,7 @@ vars:
 
   EDITORCONFIG_CHECKER_CONTAINER: 'mstruebing/editorconfig-checker:{{.EDITORCONFIG_CHECKER_VERSION}}'
   EDITORCONFIG_CHECKER_CMD: >-
-    {{.DOCKER_RUN_CMD}} --entrypoint ec {{.EDITORCONFIG_CHECKER_CONTAINER}}
+    {{.DOCKER_RUN_CMD}} --entrypoint editorconfig-checker {{.EDITORCONFIG_CHECKER_CONTAINER}}
     -exclude "(\\.git|\\.idea|\\.gitlab-ci-local|bin)"
 
   TEST_COVER_FILE: "coverage.txt"

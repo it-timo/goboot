@@ -50,7 +50,7 @@ var _ = Describe("BaseSupplyChain", func() {
 			SourcePath:         sourceDir,
 			ProjectName:        "IntroProject",
 			GitProvider:        goboottypes.GitProviderGitHub,
-			GovulncheckVersion: "v1.1.4",
+			GovulncheckVersion: "v1.10.0",
 			GoLicensesVersion:  "v2.0.1",
 			AllowedLicenses:    []string{"Apache-2.0", "MIT"},
 		}
@@ -80,7 +80,7 @@ var _ = Describe("BaseSupplyChain", func() {
 		Expect(string(content)).To(ContainSubstring("IntroProject supply chain"))
 		Expect(registrar.files).To(HaveKey(goboottypes.CIFileSecurity))
 		Expect(registrar.files[goboottypes.CIFileSecurity]).To(ContainElement(
-			"go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...",
+			"go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...",
 		))
 	})
 

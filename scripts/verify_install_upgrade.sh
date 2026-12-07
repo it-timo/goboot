@@ -22,16 +22,17 @@ go -C "${BASELINE_ROOT}" build -ldflags="-X main.version=baseline" -o "${INSTALL
 test -x "${INSTALL_ROOT}/goboot"
 BASELINE_DIGEST="$(sha256sum "${INSTALL_ROOT}/goboot" | cut -d ' ' -f 1)"
 
-go -C "${REPO_ROOT}" build -ldflags="-X main.version=v0.9.0-rc" -o "${TEMP_ROOT}/goboot" ./cmd/goboot
+go -C "${REPO_ROOT}" build -ldflags="-X main.version=v0.9.1-rc" -o "${TEMP_ROOT}/goboot" ./cmd/goboot
 install -m 0755 "${TEMP_ROOT}/goboot" "${INSTALL_ROOT}/goboot"
 CANDIDATE_DIGEST="$(sha256sum "${INSTALL_ROOT}/goboot" | cut -d ' ' -f 1)"
 
 test "${BASELINE_DIGEST}" != "${CANDIDATE_DIGEST}"
-"${INSTALL_ROOT}/goboot" --version | grep -q '^goboot v0.9.0-rc$'
+VERSION_OUTPUT="$("${INSTALL_ROOT}/goboot" --version)"
+grep -q '^goboot v0.9.1-rc$' <<<"${VERSION_OUTPUT}"
 "${INSTALL_ROOT}/goboot" --help >/dev/null
 
 cd "${REPO_ROOT}"
-"${INSTALL_ROOT}/goboot" --config ./configs/goboot.yml --validate --output json |
-  grep -q '"status":"success"'
+VALIDATION_OUTPUT="$("${INSTALL_ROOT}/goboot" --config ./configs/goboot.yml --validate --output json)"
+grep -q '"status":"success"' <<<"${VALIDATION_OUTPUT}"
 
 echo "Baseline-to-candidate installation upgrade passed."

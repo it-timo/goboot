@@ -1,4 +1,4 @@
-ARG GO_VERSION=1.26.9
+ARG GO_VERSION=1.27.4
 
 FROM golang:${GO_VERSION} AS build
 
