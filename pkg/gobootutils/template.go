@@ -81,7 +81,7 @@ func writeRootFileAtomic(fsRoot *os.Root, path string, content string) error {
 
 	tmpPath := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".goboot-tmp")
 
-	outFile, err := fsRoot.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, fileInfo.Mode().Perm())
+	outFile, err := fsRoot.OpenFile(tmpPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fileInfo.Mode().Perm())
 	if err != nil {
 		return fmt.Errorf("failed creation in root: %w", err)
 	}

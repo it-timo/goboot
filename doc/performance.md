@@ -94,7 +94,7 @@ the correctness gates for the parallel execution path.
 
 ## Supported and measured limits
 
-The v1 candidate distinguishes enforced limits from measured evidence:
+The table lists enforced limits and the workloads used in benchmarks.
 
 | Dimension | Contract | Behavior beyond it |
 | --- | --- | --- |

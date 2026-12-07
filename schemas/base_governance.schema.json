@@ -12,6 +12,21 @@
       "uniqueItems": true,
       "items": { "type": "string", "pattern": "^@" }
     },
-    "defaultBranch": { "type": "string", "minLength": 1 }
+    "defaultBranch": { "type": "string", "minLength": 1 },
+    "accessibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contact"],
+      "properties": {
+        "contact": { "type": "string", "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$" },
+        "supportedEnvironments": { "type": "array", "items": { "type": "string" } },
+        "knownLimitations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "conductContact": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]*$",
+      "description": "Public contact instructions for a private reporting channel. A nonempty value enables the code of conduct."
+    }
   }
 }

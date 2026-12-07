@@ -3,7 +3,7 @@
 A modular, versioned scaffold for reproducible Go project generation.
 
 [![License](https://img.shields.io/github/license/it-timo/goboot)](LICENSE)
-[![Version](https://img.shields.io/github/v/release/it-timo/goboot?include_prereleases)](https://github.com/it-timo/goboot/releases)
+[![Version](https://img.shields.io/github/v/release/it-timo/goboot)](https://github.com/it-timo/goboot/releases)
 [![Test](https://github.com/it-timo/goboot/actions/workflows/test.yml/badge.svg)](https://github.com/it-timo/goboot/actions/workflows/test.yml)
 [![Lint](https://github.com/it-timo/goboot/actions/workflows/lint.yml/badge.svg)](https://github.com/it-timo/goboot/actions/workflows/lint.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/it-timo/goboot/main/badges/coverage.json)](https://github.com/it-timo/goboot/actions/workflows/test.yml)
@@ -21,14 +21,29 @@ clear service boundaries, and auditable generation behavior.
 
 ---
 
-## 📁 Current State
+## Get Started
 
-`v0.9.1` refreshes the Go and Node.js baselines, module dependencies, and
-pinned CI tools. The release-candidate gates introduced in `v0.9.0` verify
-generated output, installation and upgrades, and release archives.
-GitHub tag releases publish signed bundles, provenance attestations, and SBOMs.
+Download an archive for your platform from [GitHub Releases](https://github.com/it-timo/goboot/releases).
+Starting with v1.0, the archive includes the matching starter configs, templates, and schemas.
+Extract it, open a terminal in the extracted directory, and run:
 
-### Core Capabilities
+```bash
+./goboot --config ./configs/goboot.yml --validate
+./goboot --config ./configs/goboot.yml --skip-go-mod-tidy
+```
+
+On Windows, use `.\goboot.exe`. The example generates `outputs/IntroProject`.
+To scaffold your own project, edit the starter config as described in the
+[quickstart](./doc/quickstart.md).
+
+## Compatibility
+
+The v1 contract covers the public CLI flags, exit codes, JSON output, and YAML
+configuration fields. Existing `sourcePath` overrides continue to work with
+release bundles. Managed regeneration tracks file ownership and stops before
+overwriting user edits. See the [CLI and configuration contract](./doc/cli-config-contract.md).
+
+## Core Capabilities
 
 - **Modular Service Architecture**: Logic is split into isolated services
 (`base_project`, `base_lint`, `base_test`, `base_logger`, `base_docker`,
@@ -46,7 +61,8 @@ build validation through `base_docker`.
 - **Containerized Generator**: The `goboot` CLI itself can be built as a Docker
 image for mounted-workspace generation runs.
 - **Tag-Driven Releases**: GoReleaser produces Linux, macOS, and Windows binary
-  archives and checksums from explicit semantic-version tags.
+  archives and checksums from explicit semantic-version tags. GitHub releases
+  include signed bundles, provenance attestations, and SBOMs.
 - **Explicit Profiles**: Named project baselines adjust owned lint/test defaults
   without silently enabling services or overriding explicit service values.
 - **Repository Governance**: Generated GitHub and GitLab projects receive
@@ -60,15 +76,14 @@ image for mounted-workspace generation runs.
   policies, isolated staging, and transactional apply protect user-modified files.
 - **Stable Automation Contract**: Validation-only execution, machine-readable
   results, documented exit codes, and published YAML schemas support CI and editors.
-- **Release-Candidate Evidence**: Golden output, repeat-generation dogfooding,
-  upgrade checks, signed checksums and binaries, provenance, and release SBOMs.
+- **Release Verification**: Golden output, repeat-generation dogfooding,
+  and upgrade checks verify the behavior of release builds.
+
 For file layout details, see [`doc/PROJECT_STRUCTURE.md`](./doc/PROJECT_STRUCTURE.md).
 
 ---
 
-## 📐 Intended Design Principles
-
-Even in early stages, `goboot` is being built with:
+## Design Principles
 
 - Layered versioning and changelog visibility
 - Clear module boundaries (`cmd/`, `pkg/`, `configs/`, etc.)
@@ -78,7 +93,7 @@ You can follow the structural milestones in [`ROADMAP.md`](./ROADMAP.md).
 
 ---
 
-## 🛠️ Getting Started (For Contributors Only)
+## Build and Test from Source
 
 ### Requirements
 
@@ -111,8 +126,6 @@ task test
 
 `make test` runs BDD suites (Ginkgo/Gomega) with race detection and coverage,
 excluding `/test/noauto` and `/templates` by default. See [`doc/TESTING.md`](./doc/TESTING.md).
-
-There’s still no “one-click project generator” here — the goal is deterministic scaffolding with visible layers.
 
 ### First Run
 
@@ -147,12 +160,13 @@ This repository uses:
 - [doc/cli-config-contract.md](./doc/cli-config-contract.md) for stable flags,
   JSON output, exit codes, schemas, and migration rules
 - [doc/release-candidate.md](./doc/release-candidate.md) for golden output,
-  installation, upgrade, dogfood, and v1 candidate gates
+  installation, upgrade, dogfood, and release acceptance
 - [doc/threat-model.md](./doc/threat-model.md) for security boundaries and
   residual risks
 - [doc/quickstart.md](./doc/quickstart.md) for first-run usage without reading internals
 - [doc/examples.md](./doc/examples.md) for concrete config-to-output scenarios
 - [doc/PROJECT_STRUCTURE.md](./doc/PROJECT_STRUCTURE.md) to track how the folder layout evolves over time
+- [ACCESSIBILITY.md](./ACCESSIBILITY.md) for CLI and documentation accessibility and reporting barriers
 - [doc/README.md](./doc/README.md) for the full docs index
 - [doc/adr/](./doc/adr) for architecture decisions in ADR format
 - [doc/img/](./doc/img) for flow visualizations
@@ -176,13 +190,6 @@ Limits are validated before rendering and fail fast when exceeded.
 
 Licensed under the MIT License. See [LICENSE](./LICENSE).
 Includes attribution in [NOTICE](./NOTICE) (if applicable).
-
----
-
-## 🚧 Status
-
-`goboot` is **pre-1.0** and undergoing release-candidate hardening. Its public
-contract is intentionally conservative, but it is not yet the stable v1 baseline.
 
 ---
 

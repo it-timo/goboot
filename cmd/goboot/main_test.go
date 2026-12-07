@@ -478,6 +478,51 @@ replace example.com/shared => ../shared
 		Expect(buffer.String()).To(ContainSubstring("dry run completed"))
 	})
 
+	DescribeTable("keeps existing user files unchanged during dependency tidy",
+		func(lockSnapshot bool, fakeGo string, wantError bool) {
+			defer withFakeGoScript(fakeGo)()
+
+			root := GinkgoT().TempDir()
+			stagedProject := filepath.Join(root, "staged")
+			targetProject := filepath.Join(root, generatedProjectName)
+
+			Expect(os.Mkdir(stagedProject, 0o755)).To(Succeed())
+			Expect(os.Mkdir(targetProject, 0o755)).To(Succeed())
+
+			goMod := []byte("module example.com/generated\n\ngo 1.21\n")
+			Expect(os.WriteFile(filepath.Join(stagedProject, goModFileName), goMod, 0o644)).To(Succeed())
+
+			userFile := filepath.Join(targetProject, "notes.txt")
+			userContents := []byte("original user content")
+			Expect(os.WriteFile(userFile, userContents, 0o644)).To(Succeed())
+
+			cfg := &config.GoBoot{ProjectName: generatedProjectName, Profile: standardProfile}
+			err := runStagedGoModTidy(
+				cfg, zerolog.Nop(), true, stagedProject, targetProject, regeneration.PolicyManaged, lockSnapshot,
+			)
+
+			if wantError {
+				Expect(err).To(MatchError(ContainSubstring("dependency view is missing go.mod after tidy")))
+			} else {
+				Expect(err).NotTo(HaveOccurred())
+				Expect(filepath.Join(root, "."+generatedProjectName+".goboot.lock")).NotTo(BeAnExistingFile())
+
+				sum, err := os.ReadFile(filepath.Join(stagedProject, goSumFileName))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(string(sum)).To(Equal("checksum"))
+			}
+
+			content, err := os.ReadFile(userFile)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(content).To(Equal(userContents))
+			Expect(filepath.Join(targetProject, goModFileName)).NotTo(BeAnExistingFile())
+			Expect(filepath.Join(targetProject, regeneration.ManifestFileName)).NotTo(BeAnExistingFile())
+		},
+		Entry("dry run with an existing user file", false,
+			"#!/usr/bin/env bash\nprintf changed > notes.txt\nprintf checksum > go.sum\n", false),
+		Entry("tidy unexpectedly removes go.mod", true, "#!/usr/bin/env bash\nrm go.mod\n", true),
+	)
+
 	It("rejects an invalid regeneration-policy override", func() {
 		tempDir := GinkgoT().TempDir()
 		configFile := filepath.Join(tempDir, "goboot.yml")

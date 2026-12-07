@@ -3,6 +3,7 @@ package config_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -30,6 +31,33 @@ var _ = Describe("GoBoot Configuration Orchestrator", func() {
 	AfterEach(func() {
 		if tempDir != "" {
 			Expect(os.RemoveAll(tempDir)).To(Succeed())
+		}
+	})
+
+	It("loads the release starter config and registers each enabled built-in service", func() {
+		root := repoRoot()
+		raw, err := os.ReadFile(filepath.Join(root, "configs", "goboot.yml"))
+		Expect(err).NotTo(HaveOccurred())
+
+		configDir := filepath.ToSlash(filepath.Join(root, "configs")) + "/"
+		starter := strings.ReplaceAll(string(raw), "./configs/", configDir)
+		Expect(os.WriteFile(configPath, []byte(starter), 0o644)).To(Succeed())
+
+		bundleConfig := config.NewGoBoot(configPath)
+		Expect(bundleConfig.Init()).To(Succeed())
+		Expect(bundleConfig.Profile).To(Equal(goboottypes.ProfileStandard))
+
+		_, found := bundleConfig.ConfManager.GetRegistrar(goboottypes.ServiceNameBaseProject)
+		Expect(found).To(BeTrue())
+
+		for _, service := range bundleConfig.Services {
+			if service.ID == goboottypes.ServiceNameBaseProject || !service.IsEnabled() {
+				continue
+			}
+
+			cfg, found := bundleConfig.ConfManager.GetService(service.ID)
+			Expect(found).To(BeTrue(), service.ID)
+			Expect(cfg.ID()).To(Equal(service.ID))
 		}
 	})
 

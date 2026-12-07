@@ -1,6 +1,7 @@
 package baserelease_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -13,20 +14,22 @@ import (
 )
 
 type releaseRegistrar struct {
-	lines map[string][]string
-	files map[string][]string
+	lines    map[string][]string
+	files    map[string][]string
+	linesErr error
+	fileErr  error
 }
 
 func (r *releaseRegistrar) RegisterLines(name string, lines []string) error {
 	r.lines[name] = lines
 
-	return nil
+	return r.linesErr
 }
 
 func (r *releaseRegistrar) RegisterFile(name string, lines []string) error {
 	r.files[name] = lines
 
-	return nil
+	return r.fileErr
 }
 
 var _ = Describe("BaseRelease", func() {
@@ -88,6 +91,17 @@ var _ = Describe("BaseRelease", func() {
 			Expect(ciRegistrar.files).To(HaveKey(goboottypes.CIFileRelease))
 		})
 
+		It("renders standalone release files when CI generation is disabled", func() {
+			Expect(service.SetConfig(releaseCfg)).To(Succeed())
+			Expect(service.Run()).To(Succeed())
+
+			projectDir := filepath.Join(targetDir, releaseCfg.ProjectName)
+			configContents, err := os.ReadFile(filepath.Join(projectDir, ".goreleaser.yml"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(configContents)).To(Equal("project_name: " + releaseCfg.ProjectName + "\n"))
+			Expect(filepath.Join(projectDir, "RELEASE.md")).To(BeAnExistingFile())
+		})
+
 		It("returns its stable identifier", func() {
 			Expect(service.ID()).To(Equal(goboottypes.ServiceNameBaseRelease))
 		})
@@ -97,6 +111,30 @@ var _ = Describe("BaseRelease", func() {
 		It("rejects another service config type", func() {
 			Expect(service.SetConfig(&config.BaseDockerConfig{})).NotTo(Succeed())
 		})
+
+		DescribeTable("fails generation when the release job cannot be registered",
+			func(rejectCommands bool, expectedContext string) {
+				registrationErr := errors.New("release registration rejected")
+				if rejectCommands {
+					ciRegistrar.linesErr = registrationErr
+				} else {
+					ciRegistrar.fileErr = registrationErr
+				}
+
+				service.SetCIReceiver(ciRegistrar)
+				Expect(service.SetConfig(releaseCfg)).To(Succeed())
+
+				err := service.Run()
+				Expect(err).To(MatchError(ContainSubstring(expectedContext)))
+				Expect(errors.Is(err, registrationErr)).To(BeTrue())
+
+				if rejectCommands {
+					Expect(ciRegistrar.files).To(BeEmpty())
+				}
+			},
+			Entry("shared commands are rejected", true, "failed to register release commands"),
+			Entry("provider workflow is rejected", false, "failed to register release CI file"),
+		)
 
 		It("reports a missing release template", func() {
 			Expect(os.Remove(filepath.Join(sourceDir, "RELEASE.md"+goboottypes.TemplateSuffix))).To(Succeed())

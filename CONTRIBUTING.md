@@ -28,6 +28,15 @@ an architectural contract.
 - Include validation evidence and update documentation.
 - Never commit credentials, tokens, private keys, or production data.
 
+## Community conduct
+
+Follow the [code of conduct](./CODE_OF_CONDUCT.md) in goboot project spaces.
+
+## Accessibility
+
+See [accessibility support and reporting](./ACCESSIBILITY.md) for contributor
+guidance and ways to report barriers.
+
 ## Security reports
 
 Do not open a public issue for a suspected vulnerability. Follow

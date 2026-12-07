@@ -50,6 +50,24 @@ var _ = Describe("BaseGovernanceConfig", func() {
 		Expect(governanceConfig.Validate()).NotTo(Succeed())
 	})
 
+	It("normalizes a reporting contact and rejects multi-line instructions", func() {
+		governanceConfig.ConductContact = "  conduct@example.org  "
+		Expect(governanceConfig.Validate()).To(Succeed())
+		Expect(governanceConfig.ConductContact).To(Equal("conduct@example.org"))
+
+		governanceConfig.ConductContact = "conduct@example.org\nsecond line"
+		Expect(governanceConfig.Validate()).To(MatchError(ContainSubstring("conductContact must be a single line")))
+	})
+
+	It("requires a usable contact when an accessibility statement is enabled", func() {
+		governanceConfig.Accessibility = &config.AccessibilityConfig{Contact: "  "}
+		Expect(governanceConfig.Validate()).To(MatchError(ContainSubstring("accessibility.contact")))
+
+		governanceConfig.Accessibility.Contact = "  accessibility@example.org  "
+		Expect(governanceConfig.Validate()).To(Succeed())
+		Expect(governanceConfig.Accessibility.Contact).To(Equal("accessibility@example.org"))
+	})
+
 	It("rejects an unsupported provider or unsafe branch", func() {
 		governanceConfig.GitProvider = unsupportedProvider
 		Expect(governanceConfig.Validate()).NotTo(Succeed())

@@ -1,8 +1,8 @@
 # Threat Model
 
 This threat model covers the goboot CLI, its committed configuration and
-templates, generated output, and the release pipeline. It records the v0.9
-security audit boundary before the first v1 release candidate.
+templates, generated output, and the release pipeline. It describes the
+security boundaries and residual risks of the supported workflows.
 
 ## Assets and trust boundaries
 

@@ -27,6 +27,18 @@ profile and targets contributions to `{{.DefaultBranch}}`.
 Maintainers may request changes when a contribution does not preserve deterministic
 generation, explicit configuration, or the selected profile's quality baseline.
 
+{{if .ConductContact -}}
+## Community conduct
+
+Follow the [code of conduct](./CODE_OF_CONDUCT.md) in project spaces.
+
+{{end -}}
+{{if .Accessibility -}}
+## Accessibility
+
+See [accessibility support and reporting](./ACCESSIBILITY.md) for this project.
+
+{{end -}}
 ## Security reports
 
 Do not open a public issue for a suspected vulnerability. Follow

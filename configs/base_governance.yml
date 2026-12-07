@@ -11,3 +11,14 @@ maintainers:
 
 # Branch targeted by contribution templates.
 defaultBranch: "main"
+
+# Optional. Provide a monitored channel for private conduct reports.
+# conductContact: "conduct@example.org"
+
+# Optional. Replace the examples with details for your project.
+# accessibility:
+#   contact: "accessibility@example.org"
+#   supportedEnvironments:
+#     - "Ubuntu and Windows terminals"
+#   knownLimitations:
+#     - "Screen reader compatibility is still being evaluated."

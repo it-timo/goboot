@@ -1,8 +1,8 @@
 # Stable CLI and Configuration Contract
 
-Version 0.8 freezes the v1 candidate command-line flags, root YAML fields, and
-built-in service YAML fields. The freeze makes automation safe to build before
-v1 while still permitting backward-compatible additions.
+The v1 compatibility contract covers command-line flags, exit codes, JSON
+output, and YAML fields in root and built-in service configs. Version 0.8
+introduced this contract. Backward-compatible additions can extend it.
 
 ## Commands and flags
 
@@ -81,12 +81,12 @@ GoReleaser.
 
 ## Deprecation and migration policy
 
-- Existing flags, exit meanings, JSON field meanings, and YAML fields will not
-  be removed or repurposed before v1.
+- Existing flags, exit meanings, JSON field meanings, and YAML fields retain
+  their behavior throughout the v1 series.
 - Backward-compatible optional fields and enum values may be added in minor
   releases.
-- A post-v1 incompatible change requires a deprecation notice in the changelog
-  and documentation for at least two minor releases before removal.
+- Incompatible changes require a new major release and a deprecation notice
+  in the changelog and documentation for at least two minor releases before removal.
 - Deprecation notices go to stderr so JSON stdout remains parseable.
 - Each removal must include an old-to-new example and an automated migration or
   deterministic manual steps.

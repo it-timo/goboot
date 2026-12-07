@@ -19,7 +19,7 @@ Use this folder as the main documentation hub after `README.md`.
 - [`cli-config-contract.md`](./cli-config-contract.md): stable CLI, JSON output,
   exit codes, schemas, compatibility, and migrations.
 - [`release-candidate.md`](./release-candidate.md): golden output, dogfooding,
-  installation, upgrade, signed assets, and v1 candidate acceptance.
+  installation, upgrade, signed assets, and release acceptance.
 - [`threat-model.md`](./threat-model.md): trust boundaries, threats, controls,
   residual risks, and security invariants.
 

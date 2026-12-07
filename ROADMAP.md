@@ -171,26 +171,25 @@ Generated projects are expected to be **lint-clean and test-passing on the first
 
 ---
 
-## In Progress
-
-### v0.9.1 — Dependency Refresh
+### v0.9.1 — Dependency Refresh (Released)
 
 - Refresh Go, Node.js, Go modules, CI tooling, and pinned images
 - Sync documentation and configuration examples with the refreshed defaults
 
 ---
 
-## Planned Milestones
+## In Progress
 
 ### v1.0.0 — Stable Public Release
 
-- Stable template registry
+- Release-bundled templates, starter configs, and schemas with stable service IDs
+  and backward-compatible local template overrides
 - Hardened documentation
 - Public announcement
 
 **Exit criteria:**
 
-- ≥90% test coverage
+- More than 85% Go statement coverage with race detection
 - No breaking changes for 6 months
 - Real-world usage across multiple projects
 - Performance baselines established
