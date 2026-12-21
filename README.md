@@ -37,6 +37,12 @@ On Windows, use `.\goboot.exe`. The example generates `outputs/IntroProject`.
 To scaffold your own project, edit the starter config as described in the
 [quickstart](./doc/quickstart.md).
 
+### Use goboot from an MCP client
+
+Run `goboot mcp --workspace /path/to/workspace` as a local stdio server to
+initialize an empty directory, validate configs, preview changes, and generate projects. See the
+[MCP setup guide](./doc/mcp.md) for client configuration and tool behavior.
+
 ## Compatibility
 
 The v1 contract covers the public CLI flags, exit codes, JSON output, and YAML
@@ -46,17 +52,17 @@ overwriting user edits. See the [CLI and configuration contract](./doc/cli-confi
 
 ## Performance
 
-The bundled `standard` GitLab example generated 59 files in **6.0 ms** on the
+The bundled `standard` GitLab example generated 60 files in **6.6 ms** on the
 reference machine. Each timing is the median of 20 runs of the compiled CLI.
 
 | Operation | Median |
 | --- | ---: |
-| Validate the root and enabled service configs | 1.3 ms |
-| Generate into a new target | 6.0 ms |
-| Regenerate an unchanged project | 7.3 ms |
+| Validate the root and enabled service configs | 1.7 ms |
+| Generate into a new target | 6.6 ms |
+| Regenerate an unchanged project | 7.6 ms |
 | Preview changes to an unchanged project | 6.2 ms |
 
-Measured on Linux with an AMD Ryzen 9 9950X3D, Go 1.27.4, and four workers.
+Measured on Linux with an AMD Ryzen 9 9950X3D, Go 1.27.5, and four workers.
 Generation timings skip `go mod tidy` and include CLI startup and local file
 operations. See the [benchmark methodology and larger workloads](./doc/performance.md).
 
@@ -112,7 +118,7 @@ You can follow the structural milestones in [`ROADMAP.md`](./ROADMAP.md).
 
 ### Requirements
 
-- [Go 1.27.4+](https://go.dev/doc/install)
+- [Go 1.27.5+](https://go.dev/doc/install)
 - [Make](https://www.gnu.org/software/make/) for `make` targets
 - [Task](https://taskfile.dev) for `task` targets and full `verify_intro`
 - [Docker](https://www.docker.com/) for containerized lint tooling

@@ -30,7 +30,7 @@ var _ = Describe("Types Package - Defaults and Constants", func() {
 
 		Context("when inspecting specific default commands", func() {
 			It("matches full golangci-lint command", func() {
-				Expect(goboottypes.DefaultGoLintCmd).To(ContainSubstring("golangci/golangci-lint:v2.15.0"))
+				Expect(goboottypes.DefaultGoLintCmd).To(ContainSubstring("golangci/golangci-lint:v2.16.0"))
 				Expect(goboottypes.DefaultGoLintCmd).To(ContainSubstring("golangci-lint run ./..."))
 			})
 
@@ -60,7 +60,7 @@ var _ = Describe("Types Package - Defaults and Constants", func() {
 			})
 
 			It("pins editorconfig-checker docker image, mount, and pattern", func() {
-				Expect(goboottypes.DefaultEditorLintCmd).To(ContainSubstring("mstruebing/editorconfig-checker:4.0.2"))
+				Expect(goboottypes.DefaultEditorLintCmd).To(ContainSubstring("mstruebing/editorconfig-checker:4.1.0"))
 				Expect(goboottypes.DefaultEditorLintCmd).To(ContainSubstring("-exclude '(\\.git|\\.idea|\\.vscode)'"))
 			})
 		})
