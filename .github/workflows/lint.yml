@@ -22,7 +22,7 @@ jobs:
           docker run --rm \
             -v ${{ github.workspace }}:/workdir \
             -w /workdir \
-            golangci/golangci-lint@sha256:fbfcfd12a6f8d7f1b97b3362ca80fc2a244d46863148c73cb88e7793af96c481 \
+            golangci/golangci-lint@sha256:8e228091f8898f4c47250baee41ec2a45efe3a4e8d34872a3d041b05ce86ff93 \
             golangci-lint run ./...
 
       - name: Run yamllint
@@ -71,5 +71,5 @@ jobs:
             -v ${{ github.workspace }}:/workdir \
             -w /workdir \
             --entrypoint editorconfig-checker \
-            mstruebing/editorconfig-checker@sha256:2ba6232bfa0058f72f5f7d7816711590aa764afab1542af30b3ecb4553587918 \
+            mstruebing/editorconfig-checker@sha256:497e2ac9684b4e4655b354931d2564b41444be894ec3b657e3df6e4d1fb69fe5 \
             -exclude "(\.git|\.idea|\.gitlab-ci-local|bin)"

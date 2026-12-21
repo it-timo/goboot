@@ -131,6 +131,7 @@ linters:
           allow:
             - $gostd                     #  Standard library allowed
             - github.com/it-timo/goboot  #  Internal modules
+            - github.com/modelcontextprotocol/go-sdk/mcp  # MCP stdio server
             - gopkg.in/yaml.v3           #  Required YAML parsing
             - github.com/onsi/ginkgo/v2  #  Testing framework
             - github.com/onsi/gomega     #  Matcher library

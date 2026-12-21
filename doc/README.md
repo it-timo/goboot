@@ -5,6 +5,7 @@ Use this folder as the main documentation hub after `README.md`.
 ## Getting Started
 
 - [`quickstart.md`](./quickstart.md): first run from config to generated output.
+- [`mcp.md`](./mcp.md): run goboot as a local Model Context Protocol server.
 - [`examples.md`](./examples.md): concrete input config to output scenarios.
 - [`containerization.md`](./containerization.md): Dockerfile, compose, and container CI behavior.
 - [`releasing.md`](./releasing.md): tag-driven binary release automation.

@@ -8,6 +8,7 @@ Errors during any stage cause early termination.
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -385,6 +386,15 @@ func enabledServiceIDs(services []config.ServiceConfigMeta) []string {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		if err := runMCP(context.Background(), os.Args[2:]); err != nil {
+			log.Error().Err(err).Msg("goboot MCP failed")
+			exitFunc(exitInternal)
+		}
+
+		return
+	}
+
 	err := run(os.Args[1:])
 	if err != nil {
 		log.Error().Err(err).Msg("goboot failed")

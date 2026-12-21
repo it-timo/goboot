@@ -3,7 +3,7 @@ package goboottypes
 // Default lint commands (overridable via config).
 const (
 	// DefaultGoLintCmd is the default command for the "go" linter.
-	DefaultGoLintCmd = "{{DOCKER_RUN}} golangci/golangci-lint:v2.15.0 golangci-lint run ./..."
+	DefaultGoLintCmd = "{{DOCKER_RUN}} golangci/golangci-lint:v2.16.0 golangci-lint run ./..."
 	// DefaultYMLLintCmd is the default command for the "yaml" linter.
 	DefaultYMLLintCmd = "{{DOCKER_RUN}} pipelinecomponents/yamllint:0.35.31 yamllint ."
 	// DefaultMakeLintCmd is the default command for the "make" linter.
@@ -16,7 +16,7 @@ const (
 	DefaultSHFMTCmd = "{{DOCKER_RUN}} mvdan/shfmt:v3.15.0 shfmt -d {{SH_FILES}}"
 	// DefaultEditorLintCmd is the default command for the "editor" linter.
 	DefaultEditorLintCmd = "{{DOCKER_RUN}} --entrypoint editorconfig-checker " +
-		"mstruebing/editorconfig-checker:4.0.2 -exclude '(\\.git|\\.idea|\\.vscode)'"
+		"mstruebing/editorconfig-checker:4.1.0 -exclude '(\\.git|\\.idea|\\.vscode)'"
 )
 
 // Template profile IDs.

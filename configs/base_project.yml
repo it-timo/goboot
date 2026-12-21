@@ -10,10 +10,10 @@ sourcePath: "templates/project_base"
 # Toolchain versions.
 
 #  Go version used for local development, CI, and .tool-versions
-usedGoVersion: "1.27.4"
+usedGoVersion: "1.27.5"
 
 #  Optional Node.js version (for tooling, static site, doc generation, etc.)
-usedNodeVersion: "26.14.0"
+usedNodeVersion: "26.15.1"
 
 # Release windows.
 

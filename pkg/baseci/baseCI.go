@@ -194,6 +194,7 @@ func (b *BaseCI) normalizeCommandsForPolicy() {
 
 func strictCommandReplacement(cmd string) string {
 	replacer := strings.NewReplacer(
+		"golangci/golangci-lint:v2.16.0", "$GOLANGCI_LINT_IMAGE",
 		"golangci/golangci-lint:v2.15.0", "$GOLANGCI_LINT_IMAGE",
 		"golangci/golangci-lint:v2.12.2", "$GOLANGCI_LINT_IMAGE",
 		"pipelinecomponents/yamllint:0.35.31", "$YAMLLINT_IMAGE",
@@ -205,6 +206,7 @@ func strictCommandReplacement(cmd string) string {
 		"koalaman/shellcheck:v0.11.0", "$SHELLCHECK_IMAGE",
 		"mvdan/shfmt:v3.15.0", "$SHFMT_IMAGE",
 		"mvdan/shfmt:v3.13.1", "$SHFMT_IMAGE",
+		"mstruebing/editorconfig-checker:4.1.0", "$EDITORCONFIG_CHECKER_IMAGE",
 		"mstruebing/editorconfig-checker:4.0.2", "$EDITORCONFIG_CHECKER_IMAGE",
 		"mstruebing/editorconfig-checker:v3.6.1", "$EDITORCONFIG_CHECKER_IMAGE",
 	)

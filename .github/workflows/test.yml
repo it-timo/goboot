@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go-version: ['1.27.4']
+        go-version: ['1.27.5']
     steps:
       - name: Checkout code
         # Used commit SHA for actions/checkout@v7.0.1

@@ -109,7 +109,7 @@ var _ = Describe("CI template render-field contract", func() {
 		))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(githubTemplate)).To(ContainSubstring(
-			"github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934",
+			"github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c",
 		))
 		Expect(string(githubTemplate)).To(ContainSubstring(
 			"anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56",
@@ -138,7 +138,7 @@ var _ = Describe("CI template render-field contract", func() {
 			Expect(sections).To(HaveLen(2))
 			Expect(sections[1]).To(ContainSubstring("image: " + testCase.image))
 			Expect(sections[1]).To(ContainSubstring(
-				"https://raw.githubusercontent.com/anchore/syft/v1.57.2/install.sh",
+				"https://raw.githubusercontent.com/anchore/syft/v1.58.0/install.sh",
 			))
 			Expect(sections[1]).To(ContainSubstring("DOWNLOAD_TAG_INSTALL_SCRIPT=false"))
 			Expect(sections[1]).NotTo(ContainSubstring("anchore/syft:"))

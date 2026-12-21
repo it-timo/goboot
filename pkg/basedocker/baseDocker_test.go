@@ -65,7 +65,7 @@ var _ = Describe("BaseDocker Service", func() {
 			SourcePath:       sourceDir,
 			ProjectName:      "IntroProject",
 			LowerProjectName: "introproject",
-			GoVersion:        "1.27.4",
+			GoVersion:        "1.27.5",
 			RuntimeImage:     "gcr.io/distroless/static-debian12:nonroot",
 			BinaryName:       "introproject",
 			MainPackage:      "./cmd/introproject",

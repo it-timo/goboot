@@ -2,7 +2,7 @@ sourcePath: ${TEMPLATES_LINT_BASE}
 linters:
   golang:
     cmd: |-
-      {{DOCKER_RUN}} golangci/golangci-lint:v2.15.0 golangci-lint run ./...
+      {{DOCKER_RUN}} golangci/golangci-lint:v2.16.0 golangci-lint run ./...
     enabled: true
   yaml:
     cmd: |-
@@ -22,7 +22,7 @@ linters:
     enabled: true
   editor:
     cmd: |-
-      {{DOCKER_RUN}} --entrypoint editorconfig-checker mstruebing/editorconfig-checker:4.0.2 -exclude '(\.git)'
+      {{DOCKER_RUN}} --entrypoint editorconfig-checker mstruebing/editorconfig-checker:4.1.0 -exclude '(\.git)'
     enabled: true
 allowedPackages:
   - gopkg.in/yaml.v3
