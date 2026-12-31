@@ -1,0 +1,32 @@
+{{/* goboot:optional */ -}}
+# {{.ProjectName}} integration contracts
+
+The CLI reads `configs/{{.LowerProjectName}}.yml` by default. Pass `--config`
+to select a different file. Keep the sample YAML aligned with `pkg/config`
+and check the failure cases in [APP-002](INVARIANTS.md).
+{{ if .Docs.CI }}
+## Continuous integration
+
+Review {{if eq .Docs.CI "github"}}`.github/workflows/`{{else}}`.gitlab-ci.yml` and its includes{{end}}
+when changing tool versions, job commands or required inputs. Run the same
+command locally and verify that a failing step fails the job.
+{{ end -}}
+{{ if .Docs.Dockerfile }}
+## Container entry point
+
+Check the build package and entry point in `Dockerfile`. The process runs as
+a non-root user. Mount readable configuration and pass its container path
+to `--config`. Verify that a missing mount fails startup.
+{{ end -}}
+{{ if .Docs.Compose }}
+## Compose inputs
+
+Review service paths and mounts in `docker-compose.yml` with
+`docker compose config` before starting the service.
+{{ end -}}
+{{ if .Docs.Release }}
+## Release consumers
+
+Use [RELEASE.md](RELEASE.md) for the tag convention. Check archive names,
+supported targets and checksums before changing what consumers download.
+{{ end -}}

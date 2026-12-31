@@ -9,6 +9,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+const projectLockOpenFlags = os.O_CREATE | os.O_RDWR | unix.O_NOFOLLOW
+
 func lockFileExclusive(file *os.File) (func() error, error) {
 	err := unix.Flock(int(file.Fd()), unix.LOCK_EX)
 	if err != nil {

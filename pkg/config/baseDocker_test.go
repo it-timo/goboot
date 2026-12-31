@@ -53,22 +53,25 @@ var _ = Describe("BaseDockerConfig", func() {
 		It("validates successfully and fills defaults", func() {
 			err := baseDocker.Validate()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(baseDocker.GoVersion).To(Equal("1.27.4"))
+			Expect(baseDocker.GoVersion).To(Equal("1.27.5"))
 			Expect(baseDocker.BinaryName).To(Equal("testproject"))
 			Expect(baseDocker.MainPackage).To(Equal("./cmd/testproject"))
 			Expect(baseDocker.ImageName).To(Equal("testproject:local"))
 		})
 
-		It("accepts explicit values", func() {
-			baseDocker.GoVersion = "1.27.4"
+		It("accepts explicit values and trims list entries", func() {
+			baseDocker.GoVersion = "1.27.5"
 			baseDocker.RuntimeImage = "alpine:3.22"
 			baseDocker.BinaryName = "app"
 			baseDocker.MainPackage = "./cmd/app"
-			baseDocker.Ports = []string{"8080:8080"}
+			baseDocker.FileList = []string{" " + dockerFileEntry + " ", " " + composeFileEntry + " "}
+			baseDocker.Ports = []string{" 8080:8080 ", " 9090 "}
 
 			err := baseDocker.Validate()
 			Expect(err).NotTo(HaveOccurred())
 			Expect(baseDocker.RuntimeImage).To(Equal("alpine:3.22"))
+			Expect(baseDocker.FileList).To(Equal([]string{dockerFileEntry, composeFileEntry}))
+			Expect(baseDocker.Ports).To(Equal([]string{"8080:8080", "9090"}))
 		})
 
 		It("errors when required fields are missing", func() {
@@ -105,13 +108,20 @@ var _ = Describe("BaseDockerConfig", func() {
 			Expect(err.Error()).To(ContainSubstring("blank entries"))
 		})
 
-		It("errors on invalid port mappings", func() {
-			baseDocker.Ports = []string{"8080:bad"}
+		DescribeTable("errors on invalid port mappings",
+			func(port string) {
+				baseDocker.Ports = []string{port}
 
-			err := baseDocker.Validate()
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(ContainSubstring("port"))
-		})
+				err := baseDocker.Validate()
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("port"))
+			},
+			Entry("non-numeric", "8080:bad"),
+			Entry("zero port", "0"),
+			Entry("host zero port", "0:8080"),
+			Entry("above max port", "65536"),
+			Entry("container above max port", "8080:70000"),
+		)
 
 		DescribeTable("errors on unsafe Docker template values",
 			func(mutator func()) {
@@ -158,6 +168,12 @@ var _ = Describe("BaseDockerConfig", func() {
 			}),
 			Entry("mainPackage with parent traversal", func() {
 				baseDocker.MainPackage = "./cmd/../bad"
+			}),
+			Entry("mainPackage with unescaped dot prefix", func() {
+				baseDocker.MainPackage = "ax/cmd/app"
+			}),
+			Entry("mainPackage with non-dot prefix", func() {
+				baseDocker.MainPackage = ".x/cmd/app"
 			}),
 		)
 	})

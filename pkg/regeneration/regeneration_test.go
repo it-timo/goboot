@@ -334,6 +334,39 @@ var _ = Describe("Regeneration transactions", func() {
 		Expect(readFile(targetProject, "scripts/check.sh")).To(Equal("second\n"))
 	})
 
+	It("preserves literal backslashes in Unix filenames during managed regeneration", func() {
+		if runtime.GOOS == windowsOS {
+			Skip("Windows treats backslash as a directory separator")
+		}
+
+		const literalName = `foo\bar.txt`
+
+		writeFile(stagedProject, literalName, "first\n", 0o644)
+
+		_, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+
+		writeFile(stagedProject, literalName, "second\n", 0o644)
+
+		plan, err := regeneration.Apply(request)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Count(regeneration.ActionUpdate)).To(Equal(2))
+		Expect(readFile(targetProject, literalName)).To(Equal("second\n"))
+	})
+
+	It("rejects a manifest containing trailing YAML documents", func() {
+		writeFile(stagedProject, "README.md", "generated\n", 0o644)
+		writeFile(
+			targetProject,
+			regeneration.ManifestFileName,
+			"schemaVersion: 1\nfiles: []\n---\nschemaVersion: 1\n",
+			0o644,
+		)
+
+		_, err := regeneration.Apply(request)
+		Expect(err).To(MatchError(ContainSubstring("trailing YAML document")))
+	})
+
 	It("rejects user modifications under the managed policy", func() {
 		writeFile(stagedProject, "README.md", "first\n", 0o644)
 
@@ -501,6 +534,9 @@ var _ = Describe("Regeneration transactions", func() {
 		Entry("a mode with unsupported bits", []regeneration.ManifestFile{
 			{Path: "notes.txt", SHA256: strings.Repeat("a", 64), Mode: 0o4644},
 		}, "invalid file mode"),
+		Entry("a case-insensitive manifest alias", []regeneration.ManifestFile{
+			{Path: ".GOBOOT-MANIFEST.YML", SHA256: strings.Repeat("a", 64), Mode: 0o644},
+		}, "invalid path in regeneration manifest"),
 	)
 
 	It("preserves stale files under preserve policy and drops their ownership", func() {

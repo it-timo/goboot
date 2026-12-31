@@ -6,10 +6,11 @@ package baselint
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/it-timo/goboot/pkg/config"
@@ -76,6 +77,15 @@ func (b *BaseLint) SetConfig(cfg config.ServiceConfig) error {
 	err = gobootutils.ComparePaths(b.cfg.SourcePath, filepath.Join(b.targetDir, b.cfg.ProjectName), true)
 	if err != nil {
 		return fmt.Errorf("failed path comparison of src and project root: %w", err)
+	}
+
+	err = gobootutils.EnforceTemplateSourceLimits(
+		b.cfg.SourcePath,
+		goboottypes.MaxTemplateSourceFiles,
+		goboottypes.MaxTemplateSourceBytes,
+	)
+	if err != nil {
+		return fmt.Errorf("failed template source guardrails for base_lint: %w", err)
 	}
 
 	return nil
@@ -243,14 +253,7 @@ func (b *BaseLint) gatherCommands() []string {
 // linterNames returns configured linter names in a stable order so generated
 // aggregate files do not depend on Go's randomized map iteration.
 func (b *BaseLint) linterNames() []string {
-	names := make([]string, 0, len(b.cfg.Linters))
-	for name := range b.cfg.Linters {
-		names = append(names, name)
-	}
-
-	sort.Strings(names)
-
-	return names
+	return slices.Sorted(maps.Keys(b.cfg.Linters))
 }
 
 // registerScripts registers enabled lint commands with the local script registrar.

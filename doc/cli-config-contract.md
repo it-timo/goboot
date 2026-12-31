@@ -15,10 +15,17 @@ Goboot remains a flag-oriented command with these public operations:
 | Validate | `--config PATH --validate` | None |
 | Version | `--version` | None |
 | Help | `--help` | None |
+| MCP server | `mcp [--workspace PATH]` | Via `goboot_init` / `goboot_generate` tools |
 
 Common flags are `--log-level` and `--output`. Generation additionally accepts
 `--regeneration-policy` and `--skip-go-mod-tidy`. Unsupported positional
 arguments and incompatible operation flags are usage errors.
+
+The `mcp` subcommand runs a Model Context Protocol server over stdio scoped to
+`--workspace` (default `.`), exposing `goboot_init`, `goboot_validate`,
+`goboot_plan`, and `goboot_generate`. It exits `0` on clean shutdown or
+`--help`, `2` (`usage`) on invalid flags or unexpected positional arguments, and
+`1` (`internal`) on executable, workspace, or server failures.
 
 `--validate` loads the strict root YAML file, resolves every enabled service
 config, rejects unknown fields, applies defaults, and runs all configuration
@@ -33,7 +40,7 @@ to stdout. Structured logs remain on stderr.
 Successful JSON results contain:
 
 - `status`: `success`
-- `operation`: `generate`, `dry-run`, `validate`, or `version`
+- `operation`: `generate`, `dry-run`, `validate`, `version`, or `help`
 - `version`: the goboot build version
 - `message`: a stable human-readable summary
 - optional `config`, `project`, and dry-run `plan` fields

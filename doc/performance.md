@@ -62,8 +62,8 @@ shared runners do not provide stable enough timing for a trustworthy gate.
 
 ## Reference measurements
 
-Measured at commit `e028f52` on Linux amd64 with an AMD Ryzen 9 9950X3D,
-Go 1.27.4, and `GOMAXPROCS=4`.
+Measured on 2026-12-21 on Linux amd64 with an AMD Ryzen 9 9950X3D,
+Go 1.27.5, and `GOMAXPROCS=4`.
 
 The [README timings](../README.md#performance) use the committed
 `configs/goboot.yml` example with its `standard` profile, GitLab provider,
@@ -72,17 +72,17 @@ temporary directory. Time validation, initial generation, unchanged
 regeneration, and an unchanged dry run in that order. Use the same compiled
 binary and pass `--skip-go-mod-tidy` for generation, regeneration, and dry run.
 The medians use 20 samples per operation after five warm-up repetitions.
-The generated project contained 59 files, including its ownership manifest.
+The generated project contained 60 files, including its ownership manifest.
 
 The Go benchmark results are medians of five samples at 500 ms per sample.
 
 | Workload | Median time | Allocated per operation |
 | --- | ---: | ---: |
-| Parse and validate a config with 500 disabled services | 0.84 ms | 648 KiB |
-| Parse and render 500 templates in memory | 28.2 ms | 29.5 MiB |
-| Execute 64 synthetic services with one worker | 169 µs | 3.6 KiB |
-| Execute 64 synthetic services with four workers | 56 µs | 7.4 KiB |
-| Execute 64 synthetic services with eight workers | 56 µs | 7.6 KiB |
+| Parse and validate a config with 500 disabled services | 0.82 ms | 648 KiB |
+| Parse and render 500 templates in memory | 27.0 ms | 29.5 MiB |
+| Execute 64 synthetic services with one worker | 172 µs | 3.6 KiB |
+| Execute 64 synthetic services with four workers | 59 µs | 7.4 KiB |
+| Execute 64 synthetic services with eight workers | 58 µs | 7.6 KiB |
 
 The worker benchmark hashes a small payload in each service. Real workloads
 also depend on template complexity, filesystem speed, and dependency resolution.

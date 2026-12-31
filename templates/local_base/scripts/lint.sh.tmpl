@@ -23,21 +23,38 @@ set -euo pipefail
 # Setup
 # -----------------------------------------------------------------------------
 ROOT_DIR="$(pwd)"
-DOCKER_RUN="docker run --rm --network host -v ${ROOT_DIR}:/workdir -w /workdir"
-# shellcheck disable=SC2312 # find failures are still surfaced by set -e in this script context.
-mapfile -d '' -t SH_FILES < <(
-  find . \
-    -path './.git' -prune -o \
-    -path './.idea' -prune -o \
-    -path './.gitlab-ci-local' -prune -o \
-    -path './bin' -prune -o \
-    -path './outputs' -prune -o \
-    -type f -name '*.sh' -print0
-)
+DOCKER_RUN=(docker run --rm --network host -v "${ROOT_DIR}:/workdir" -w /workdir)
+printf -v DOCKER_RUN_ARG '%q ' "${DOCKER_RUN[@]}"
+DOCKER_RUN_ARG="${DOCKER_RUN_ARG% }"
+SH_FILES_LIST="$(mktemp)"
+trap 'rm -f "${SH_FILES_LIST}"' EXIT
+find . \
+  -path './.git' -prune -o \
+  -path './.idea' -prune -o \
+  -path './.gitlab-ci-local' -prune -o \
+  -path './bin' -prune -o \
+  -path './outputs' -prune -o \
+  -type f -name '*.sh' -print0 >"${SH_FILES_LIST}"
+mapfile -d '' -t SH_FILES <"${SH_FILES_LIST}"
 SH_FILES_ARG=""
 if ((${#SH_FILES[@]} > 0)); then
   printf -v SH_FILES_ARG '%q ' "${SH_FILES[@]}"
+  SH_FILES_ARG="${SH_FILES_ARG% }"
 fi
+
+replace_literal() {
+  local text="$1"
+  local -r needle="$2"
+  local -r replacement="$3"
+  local result=""
+
+  while [[ "${text}" == *"${needle}"* ]]; do
+    result+="${text%%"${needle}"*}${replacement}"
+    text="${text#*"${needle}"}"
+  done
+
+  printf '%s' "${result}${text}"
+}
 
 run() {
   local -r cmd="$1"
@@ -45,6 +62,13 @@ run() {
   bash -lc "${cmd}"
   echo "✓ Done: ${cmd}"
   echo
+}
+
+run_linter() {
+  local cmd="$1"
+  cmd="$(replace_literal "${cmd}" '{{ "{{DOCKER_RUN}}" }}' "${DOCKER_RUN_ARG}")"
+  cmd="$(replace_literal "${cmd}" '{{ "{{SH_FILES}}" }}' "${SH_FILES_ARG}")"
+  run "${cmd}"
 }
 
 # -----------------------------------------------------------------------------
@@ -61,7 +85,7 @@ exit 0
 {{- else }}
 {{- range $linter := $linters }}
 
-run "{{ replace (replace $linter "{{DOCKER_RUN}}" "${DOCKER_RUN}") "{{SH_FILES}}" "${SH_FILES_ARG}" | oneLine }}"
+run_linter {{ shellQuote (oneLine $linter) }}
 
 {{- end }}
 

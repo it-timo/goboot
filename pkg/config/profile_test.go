@@ -114,7 +114,7 @@ var _ = Describe("Template profiles", func() {
 				rendered, err := gobootutils.ExecuteTemplateText(
 					"profile_makefile",
 					string(templateContent),
-					map[string]interface{}{
+					map[string]any{
 						"ProjectName": testProjectName,
 						"MakeScripts": map[string][]string{
 							"base_test": {testConfig.TestCMD},

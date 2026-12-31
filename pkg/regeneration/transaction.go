@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/it-timo/goboot/pkg/goboottypes"
 )
@@ -16,6 +17,7 @@ const ownerRWXPermissions fs.FileMode = 0o700
 func applyTransaction(request Request, prepared preparedPlan) (returnErr error) {
 	targetParent := filepath.Dir(request.TargetProject)
 
+	// #nosec G301 -- scaffold output parent uses goboot's standard DirPerm (0755).
 	err := os.MkdirAll(targetParent, goboottypes.DirPerm)
 	if err != nil {
 		return fmt.Errorf("failed to create target parent: %w", err)
@@ -75,11 +77,13 @@ func prepareCandidate(request Request, prepared preparedPlan, candidatePath stri
 		return fmt.Errorf("failed to replace ownership manifest: %w", err)
 	}
 
+	// #nosec G306 -- ownership manifest is committed repository metadata (0644).
 	err = os.WriteFile(manifestPath, prepared.manifestRaw, goboottypes.FilePerm)
 	if err != nil {
 		return fmt.Errorf("failed to write ownership manifest: %w", err)
 	}
 
+	// #nosec G302 -- ownership manifest is committed repository metadata (0644).
 	err = os.Chmod(manifestPath, goboottypes.FilePerm)
 	if err != nil {
 		return fmt.Errorf("failed to set ownership manifest mode: %w", err)
@@ -123,9 +127,7 @@ func restoreCandidateModes(candidatePath, stagedProject, targetProject string) e
 		return fmt.Errorf("failed to inspect candidate directories: %w", err)
 	}
 
-	for index := len(directories) - 1; index >= 0; index-- {
-		directory := directories[index]
-
+	for _, directory := range slices.Backward(directories) {
 		err = os.Chmod(directory.path, directory.mode.Perm())
 		if err != nil {
 			return fmt.Errorf("failed to restore directory mode for %q: %w", directory.path, err)
@@ -341,6 +343,7 @@ func CopyProjectTree(sourceProject, destinationProject string) error {
 		return fmt.Errorf("failed to inspect project copy destination: %w", err)
 	}
 
+	// #nosec G301 -- copied project root uses goboot's standard DirPerm (0755).
 	err = os.MkdirAll(destinationProject, goboottypes.DirPerm)
 	if err != nil {
 		return fmt.Errorf("failed to create project copy destination: %w", err)
@@ -411,6 +414,7 @@ func copyProjectTreeIfExistsLocked(sourceProject, destinationProject string) (bo
 }
 
 func copyFile(sourcePath, targetPath string) error {
+	// #nosec G301 -- copied file parent directory uses goboot's standard DirPerm (0755).
 	err := os.MkdirAll(filepath.Dir(targetPath), goboottypes.DirPerm)
 	if err != nil {
 		return fmt.Errorf("failed to create copied file parent: %w", err)

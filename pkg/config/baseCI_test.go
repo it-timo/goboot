@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	goVersion1274 = "1.27.4"
+	goVersion1275 = "1.27.5"
 	mainBranch    = "main"
 )
 
@@ -26,7 +26,7 @@ var _ = Describe("BaseCIConfig", func() {
 		baseCI = &config.BaseCIConfig{
 			SourcePath:  "./templates/ci_base",
 			ProjectName: testProjectName,
-			GoVersion:   []string{goVersion1274},
+			GoVersion:   []string{goVersion1275},
 			GitProvider: goboottypes.GitProviderGitLab,
 			Jobs: map[string]*config.CIJob{
 				"build": {
@@ -56,10 +56,13 @@ var _ = Describe("BaseCIConfig", func() {
 
 	Describe("Validate", func() {
 		Context("with valid config", func() {
-			It("validates successfully", func() {
+			It("validates successfully and trims slice entries", func() {
+				baseCI.GoVersion = []string{" " + goVersion1275 + " "}
+				baseCI.AutoBranches = []string{" " + mainBranch + " ", " release "}
 				err := baseCI.Validate()
 				Expect(err).NotTo(HaveOccurred())
-				Expect(baseCI.AutoBranches).To(Equal([]string{mainBranch, "master"}))
+				Expect(baseCI.GoVersion).To(Equal([]string{goVersion1275}))
+				Expect(baseCI.AutoBranches).To(Equal([]string{mainBranch, "release"}))
 				Expect(baseCI.ImagePolicy).To(Equal("balanced"))
 			})
 
@@ -116,14 +119,14 @@ var _ = Describe("BaseCIConfig", func() {
 			})
 
 			It("errors when goVersions contains blank entries", func() {
-				baseCI.GoVersion = []string{goVersion1274, blankValue}
+				baseCI.GoVersion = []string{goVersion1275, blankValue}
 				err := baseCI.Validate()
 				Expect(err).To(HaveOccurred())
 				Expect(err.Error()).To(ContainSubstring("goVersions contains empty string"))
 			})
 
 			It("errors when goVersions contains unsafe image-tag content", func() {
-				baseCI.GoVersion = []string{goVersion1274, "1.27; echo bad"}
+				baseCI.GoVersion = []string{goVersion1275, "1.27; echo bad"}
 				err := baseCI.Validate()
 				Expect(err).To(HaveOccurred())
 				Expect(err.Error()).To(ContainSubstring("goVersion"))
@@ -154,6 +157,15 @@ var _ = Describe("BaseCIConfig", func() {
 				err := baseCI.Validate()
 				Expect(err).To(HaveOccurred())
 				Expect(err.Error()).To(ContainSubstring("missing commands"))
+			})
+
+			It("errors on duplicate case-variant job names", func() {
+				baseCI.Jobs["BUILD"] = &config.CIJob{
+					Commands: []string{"go build ./..."},
+				}
+				err := baseCI.Validate()
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("duplicate job file"))
 			})
 		})
 
@@ -188,7 +200,7 @@ var _ = Describe("BaseCIConfig", func() {
 				Expect(newConfig.SourcePath).To(Equal("./templates/ci_base"))
 				Expect(newConfig.Jobs).To(HaveKey("build"))
 				Expect(newConfig.GitProvider).To(Equal(goboottypes.GitProviderGitLab))
-				Expect(newConfig.GoVersion).To(ContainElement(goVersion1274))
+				Expect(newConfig.GoVersion).To(ContainElement(goVersion1275))
 			})
 		})
 

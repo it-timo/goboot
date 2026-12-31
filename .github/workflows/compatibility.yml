@@ -4,7 +4,6 @@ on:
   push:
     branches: ["main", "master"]
   pull_request:
-    branches: ["main", "master"]
 
 jobs:
   compatibility:
@@ -16,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15, windows-2025]
-        go-version: ["1.27.4"]
+        go-version: ["1.27.5"]
     steps:
       - name: Checkout code
         # Used commit SHA for actions/checkout@v7.0.1

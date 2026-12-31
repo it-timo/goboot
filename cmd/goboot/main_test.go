@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -17,9 +18,29 @@ import (
 	"github.com/rs/zerolog"
 )
 
+type failingWriter struct {
+	buf       bytes.Buffer
+	prefixLen int
+	err       error
+}
+
+func (w *failingWriter) Write(p []byte) (int, error) {
+	remaining := w.prefixLen - w.buf.Len()
+	if remaining > 0 {
+		n := min(len(p), remaining)
+		written, _ := w.buf.Write(p[:n])
+
+		return written, w.err
+	}
+
+	return 0, w.err
+}
+
 const (
 	generatedProjectName = "Generated"
 	standardProfile      = "standard"
+	testBinaryName       = "goboot"
+	argHelp              = "--help"
 )
 
 func withFakeGo() func() {
@@ -583,7 +604,7 @@ replace example.com/shared => ../shared
 			outputWriter = originalWriter
 		}()
 
-		err = run([]string{argConfig, configFile, argValidate, argOutput, "json"})
+		err = run([]string{argConfig, configFile, argValidate, argOutput, string(outputJSON)})
 		Expect(err).NotTo(HaveOccurred())
 
 		var result successResult
@@ -616,10 +637,29 @@ replace example.com/shared => ../shared
 			outputWriter = originalWriter
 		}()
 
-		err := run([]string{"--help"})
+		err := run([]string{argHelp})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(buffer.String()).To(ContainSubstring("Usage of goboot:"))
 		Expect(buffer.String()).To(ContainSubstring("-validate"))
+	})
+
+	It("prints JSON help when --output json is passed with --help", func() {
+		originalWriter := outputWriter
+		buffer := &bytes.Buffer{}
+
+		outputWriter = buffer
+		defer func() {
+			outputWriter = originalWriter
+		}()
+
+		err := run([]string{"--output", string(outputJSON), argHelp})
+		Expect(err).NotTo(HaveOccurred())
+
+		var payload successResult
+		Expect(json.Unmarshal(buffer.Bytes(), &payload)).To(Succeed())
+		Expect(payload.Status).To(Equal("success"))
+		Expect(payload.Operation).To(Equal(operationHelp))
+		Expect(payload.Message).To(ContainSubstring("Usage of goboot:"))
 	})
 
 	DescribeTable("assigns stable exit codes",
@@ -696,7 +736,7 @@ replace example.com/shared => ../shared
 			outputWriter = buf
 			exitCalled := false
 			exitFunc = func(code int) { exitCalled = true }
-			os.Args = []string{"goboot", argConfig, configFile}
+			os.Args = []string{testBinaryName, argConfig, configFile}
 
 			main()
 
@@ -719,7 +759,7 @@ replace example.com/shared => ../shared
 
 				exitFunc = func(code int) { exitCode = code }
 
-				os.Args = append([]string{"goboot"}, args...)
+				os.Args = append([]string{testBinaryName}, args...)
 
 				main()
 
@@ -753,6 +793,38 @@ replace example.com/shared => ../shared
 				exitUsage, categoryUsage, true),
 			Entry("output-like config path", []string{argConfig, "--output=json"},
 				exitConfig, categoryConfig, false),
+		)
+
+		DescribeTable("exits non-zero when writing JSON validation output fails",
+			func(prefixLen int) {
+				tempDir := GinkgoT().TempDir()
+				configFile := filepath.Join(tempDir, "goboot.yml")
+
+				yamlContent, err := loadTestFixtureWithVars("cmd_goboot/goboot/minimal.yml", map[string]string{
+					fixtureProjectName: "CliFull",
+					fixtureTargetDir:   filepath.Join(tempDir, "out"),
+				})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(os.WriteFile(configFile, yamlContent, 0o644)).To(Succeed())
+
+				writer := &failingWriter{
+					prefixLen: prefixLen,
+					err:       errors.New("no space left on device"),
+				}
+				outputWriter = writer
+
+				var exitCode int
+
+				exitFunc = func(code int) { exitCode = code }
+				os.Args = []string{testBinaryName, argConfig, configFile, argValidate, argOutput, string(outputJSON)}
+
+				main()
+
+				Expect(exitCode).To(Equal(exitInternal))
+				Expect(writer.buf.Len()).To(Equal(prefixLen))
+			},
+			Entry("immediate write failure", 0),
+			Entry("write failure after prefix", 8),
 		)
 	})
 })

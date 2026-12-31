@@ -57,6 +57,7 @@ func (gb *GoBoot) RegisterServices() error {
 	}
 
 	// Ensure target root exists.
+	// #nosec G301 -- scaffold output directory uses goboot's standard DirPerm (0755).
 	err := os.MkdirAll(gb.cfg.TargetPath, goboottypes.DirPerm)
 	if err != nil {
 		return fmt.Errorf("failed to create target directory: %w", err)

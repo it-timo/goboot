@@ -4,6 +4,7 @@ Package gobootutils provides shared helpers for filesystem-safe generation flows
 package gobootutils
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -17,6 +18,10 @@ import (
 func EnsureDir(relPath string, root *os.Root, perm os.FileMode) error {
 	if relPath == "." || relPath == "" {
 		return nil
+	}
+
+	if filepath.IsAbs(relPath) || strings.HasPrefix(relPath, "/") || strings.HasPrefix(relPath, `\`) {
+		return fmt.Errorf("invalid directory path %q: path escapes root", relPath)
 	}
 
 	clean := filepath.Clean(relPath)
@@ -46,18 +51,18 @@ func EnsureDir(relPath string, root *os.Root, perm os.FileMode) error {
 
 // isPathEscapingRoot reports whether a cleaned path attempts upward traversal.
 func isPathEscapingRoot(clean string) bool {
-	escapeTry := clean == ".." ||
-		strings.HasPrefix(clean, "../") ||
-		strings.Contains(clean, "/../")
+	slashed := filepath.ToSlash(clean)
 
-	return escapeTry
+	return slashed == ".." ||
+		strings.HasPrefix(slashed, "../") ||
+		strings.Contains(slashed, "/../")
 }
 
 // ensurePathExists ensures a single path segment exists in root.
 func ensurePathExists(path string, root *os.Root, perm os.FileMode) error {
 	info, err := root.Stat(path)
 	if err != nil {
-		if !os.IsNotExist(err) {
+		if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("failed to stat directory %q: %w", path, err)
 		}
 
@@ -147,6 +152,7 @@ func CreateRootDir(targetDir, name string) (*os.Root, error) {
 		return nil, err
 	}
 
+	// #nosec G301 -- scaffold output directory uses goboot's standard DirPerm (0755).
 	err = os.MkdirAll(cleanPath, goboottypes.DirPerm)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create root dir: %w", err)
@@ -198,9 +204,13 @@ func EnforceTemplateSourceLimits(sourcePath string, maxFiles int, maxTotalBytes 
 		totalBytes int64
 	)
 
-	err := filepath.WalkDir(sourcePath, func(_ string, dirEntry fs.DirEntry, walkErr error) error {
+	err := filepath.WalkDir(sourcePath, func(path string, dirEntry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
+		}
+
+		if dirEntry.Type()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("template source contains unsupported symlink: %q", path)
 		}
 
 		if dirEntry.IsDir() {

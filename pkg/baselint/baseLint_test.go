@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -148,6 +149,30 @@ var _ = Describe("BaseLint Service", func() {
 			err := baseLint.SetConfig(validConfig)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("must not overlap"))
+		})
+
+		It("rejects symlinked lint templates via template source guardrails", func() {
+			if runtime.GOOS == "windows" {
+				Skip("symlinks may require elevated privileges on Windows")
+			}
+
+			Expect(os.CopyFS(sourceDir, os.DirFS(filepath.Join("..", "..", "templates", "lint_base")))).To(Succeed())
+
+			markerDir := GinkgoT().TempDir()
+			markerFile := filepath.Join(markerDir, "marker.yml")
+			Expect(os.WriteFile(markerFile, []byte("SYMLINK_MARKER_LINT\n"), 0o600)).To(Succeed())
+
+			tmplPath := filepath.Join(sourceDir, ".golangci.yml"+goboottypes.TemplateSuffix)
+			Expect(os.Remove(tmplPath)).To(Succeed())
+			Expect(os.Symlink(markerFile, tmplPath)).To(Succeed())
+
+			validConfig.SourcePath = sourceDir
+			err := baseLint.SetConfig(validConfig)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("unsupported symlink"))
+
+			targetFile := filepath.Join(tempDir, validConfig.ProjectName, ".golangci.yml")
+			Expect(targetFile).NotTo(BeAnExistingFile())
 		})
 	})
 

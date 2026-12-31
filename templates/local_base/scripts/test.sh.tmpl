@@ -30,7 +30,7 @@ echo "No test command is configured. Nothing to do."
 exit 0
 {{- else }}
 
-run '{{ oneLine (index $tests 0) }}'
+run {{ shellQuote (oneLine (index $tests 0)) }}
 
 echo "Test workflow completed successfully."
 exit 0

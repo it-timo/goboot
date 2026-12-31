@@ -6,10 +6,11 @@ package baseci
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 
@@ -46,13 +47,11 @@ type ciRegistry struct {
 // NewBaseCI returns a BaseCI bound to targetDir.
 func NewBaseCI(targetDir string) *BaseCI {
 	return &BaseCI{
-		targetDir: targetDir,
-		log:       zerolog.Nop(),
-		ciRegistry: ciRegistry{
-			JobScripts:       make(map[string][]string),
-			FileScripts:      make(map[string][]string),
-			FileAllowFailure: make(map[string]bool),
-		},
+		targetDir:        targetDir,
+		log:              zerolog.Nop(),
+		JobScripts:       make(map[string][]string),
+		FileScripts:      make(map[string][]string),
+		FileAllowFailure: make(map[string]bool),
 	}
 }
 
@@ -119,8 +118,8 @@ func (b *BaseCI) Run() error {
 
 	b.root = curRoot
 	b.ProjectName = b.cfg.ProjectName
-	b.GoVersions = append([]string(nil), b.cfg.GoVersion...)
-	b.AutoBranches = append([]string(nil), b.cfg.AutoBranches...)
+	b.GoVersions = slices.Clone(b.cfg.GoVersion)
+	b.AutoBranches = slices.Clone(b.cfg.AutoBranches)
 	b.ImagePolicy = b.cfg.ImagePolicy
 
 	b.staticFiles, b.CIDir, err = b.resolveLayout()
@@ -156,7 +155,7 @@ func (b *BaseCI) RegisterLines(name string, lines []string) error {
 		return fmt.Errorf("service %q already registered in ci", name)
 	}
 
-	b.JobScripts[name] = append([]string(nil), lines...)
+	b.JobScripts[name] = slices.Clone(lines)
 
 	return nil
 }
@@ -170,7 +169,7 @@ func (b *BaseCI) RegisterFile(name string, lines []string) error {
 		return fmt.Errorf("file %q already registered in ci", name)
 	}
 
-	b.FileScripts[name] = append([]string(nil), lines...)
+	b.FileScripts[name] = slices.Clone(lines)
 	b.FileAllowFailure[name] = false
 
 	return nil
@@ -194,6 +193,7 @@ func (b *BaseCI) normalizeCommandsForPolicy() {
 
 func strictCommandReplacement(cmd string) string {
 	replacer := strings.NewReplacer(
+		"golangci/golangci-lint:v2.16.0", "$GOLANGCI_LINT_IMAGE",
 		"golangci/golangci-lint:v2.15.0", "$GOLANGCI_LINT_IMAGE",
 		"golangci/golangci-lint:v2.12.2", "$GOLANGCI_LINT_IMAGE",
 		"pipelinecomponents/yamllint:0.35.31", "$YAMLLINT_IMAGE",
@@ -205,6 +205,7 @@ func strictCommandReplacement(cmd string) string {
 		"koalaman/shellcheck:v0.11.0", "$SHELLCHECK_IMAGE",
 		"mvdan/shfmt:v3.15.0", "$SHFMT_IMAGE",
 		"mvdan/shfmt:v3.13.1", "$SHFMT_IMAGE",
+		"mstruebing/editorconfig-checker:4.1.0", "$EDITORCONFIG_CHECKER_IMAGE",
 		"mstruebing/editorconfig-checker:4.0.2", "$EDITORCONFIG_CHECKER_IMAGE",
 		"mstruebing/editorconfig-checker:v3.6.1", "$EDITORCONFIG_CHECKER_IMAGE",
 	)
@@ -239,15 +240,7 @@ func (b *BaseCI) registerConfigJobs() error {
 }
 
 func (b *BaseCI) enabledJobFiles() []string {
-	enabled := make([]string, 0, len(b.FileScripts))
-
-	for file := range b.FileScripts {
-		enabled = append(enabled, file)
-	}
-
-	sort.Strings(enabled)
-
-	return enabled
+	return slices.Sorted(maps.Keys(b.FileScripts))
 }
 
 // copyFiles copies and renders static and registered job files.

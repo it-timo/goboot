@@ -9,6 +9,10 @@ The project follows the semantic versioning policy described in
 
 ### v1.0.0 — Stable Public Release
 
+- Updated Go to 1.27.5 and the generated Node.js baseline to 26.15.1.
+- Refreshed Go dependencies, CI image digests, CodeQL, Syft, GoReleaser,
+  govulncheck, golangci-lint, and EditorConfig Checker.
+- Reran the CLI and package benchmarks with Go 1.27.5.
 - Release archives include matching starter configs, templates, and schemas for
   offline project generation. Existing local template paths remain supported.
 - The v1 compatibility policy covers CLI flags, exit codes, JSON output, and

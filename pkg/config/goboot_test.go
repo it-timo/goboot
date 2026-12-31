@@ -280,7 +280,24 @@ var _ = Describe("GoBoot Configuration Orchestrator", func() {
 				goBoot = config.NewGoBoot(configPath)
 				err = goBoot.Init()
 				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("repoUrl"))
 				Expect(err.Error()).To(ContainSubstring("services[base_project].confPath"))
+			})
+
+			It("returns error for trailing YAML documents", func() {
+				yamlContent := []byte("projectName: \"TestProject\"\n" +
+					"targetPath: \"/tmp/test\"\n" +
+					"services: []\n" +
+					"---\n" +
+					"projectName: \"Second\"\n")
+
+				err := os.WriteFile(configPath, yamlContent, 0o644)
+				Expect(err).NotTo(HaveOccurred())
+
+				goBoot = config.NewGoBoot(configPath)
+				err = goBoot.Init()
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("trailing YAML document"))
 			})
 
 			DescribeTable("returns error when projectName is not a safe Go scaffold identifier",
