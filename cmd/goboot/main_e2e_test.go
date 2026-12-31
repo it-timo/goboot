@@ -478,10 +478,10 @@ gitProvider: github
 targetPath: %q
 profile: minimal
 services:
-  - {id: base_ci, enabled: %t, confPath: %q}
-  - {id: base_project, enabled: true, confPath: %q}
-  - {id: base_test, enabled: %t, confPath: %q}
-  - {id: base_release, enabled: %t, confPath: %q}`, dir,
+- {id: base_ci, enabled: %t, confPath: %q}
+- {id: base_project, enabled: true, confPath: %q}
+- {id: base_test, enabled: %t, confPath: %q}
+- {id: base_release, enabled: %t, confPath: %q}`, dir,
 				withCI, filepath.Join(dir, "base_ci.yml"),
 				filepath.Join(dir, "base_project.yml"),
 				tests, filepath.Join(dir, "base_test.yml"),

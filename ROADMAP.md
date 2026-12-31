@@ -226,16 +226,16 @@ the minimal profile unchanged. Each experiment needs a generated example,
 an upgrade fixture, an opt-out test and a maintenance owner.
 
 1. **Quality checks.** Compare generated local and hosted checks on two
-   consumers. Inject formatting, module and documentation failures. Require
-   consistent exit behavior before extracting a reusable check.
+    consumers. Inject formatting, module and documentation failures. Require
+    consistent exit behavior before extracting a reusable check.
 2. **Testing and observability.** Try an optional HTTP example with readiness,
-   shutdown, structured logs and service metrics. Add one disposable integration
-   fixture. Demonstrate teardown after cancellation and verify that opting out
-   leaves no service dependencies in the generated module.
+    shutdown, structured logs and service metrics. Add one disposable integration
+    fixture. Demonstrate teardown after cancellation and verify that opting out
+    leaves no service dependencies in the generated module.
 3. **Distribution.** If two CLI consumers need Debian packages, generate an
-   optional packaging example through the existing release toolchain. Verify
-   install, upgrade, checksum and removal in a clean environment. Defer
-   repository hosting until someone owns key management and updates.
+    optional packaging example through the existing release toolchain. Verify
+    install, upgrade, checksum and removal in a clean environment. Defer
+    repository hosting until someone owns key management and updates.
 
 ### Longer-term options
 

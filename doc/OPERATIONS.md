@@ -3,12 +3,12 @@
 ## Before generation
 
 1. Follow the [quickstart](quickstart.md) for a release bundle or source build.
-   Keep the executable, configuration, templates and schemas from the same
-   release together. For source builds check the Go version in [go.mod](../go.mod).
+    Keep the executable, configuration, templates and schemas from the same
+    release together. For source builds check the Go version in [go.mod](../go.mod).
 2. Use a trusted workspace. The account needs read access to config and
-   template sources, temporary space, and permission to create, copy and
-   rename entries in the target parent. Allow space for both trees during
-   replacement. Keep the shell outside the project being replaced.
+    template sources, temporary space, and permission to create, copy and
+    rename entries in the target parent. Allow space for both trees during
+    replacement. Keep the shell outside the project being replaced.
 3. From the bundle or checkout root, check the selected configuration and plan.
 
 ```bash
@@ -37,16 +37,16 @@ place. Check for an active writer before retrying. Reducing
 ## Interrupted generation
 
 1. Stop other writers and preserve diagnostics. Copy the target, any sibling
-   candidate and backup, including hidden files, to a safe location before
-   making changes. Do not select a tree by modification time alone.
+    candidate and backup, including hidden files, to a safe location before
+    making changes. Do not select a tree by modification time alone.
 2. Check the target against the last known-good project, its manifest and
-   any uncommitted edits. A missing target can indicate interruption between
-   the two renames. If rollback failed, retain the backup for inspection.
+    any uncommitted edits. A missing target can indicate interruption between
+    the two renames. If rollback failed, retain the backup for inspection.
 3. With exclusive access, restore a verified complete tree to the original
-   path if needed. If ownership or local edits are uncertain, reconcile copies
-   first. Never regenerate over the only surviving copy.
+    path if needed. If ownership or local edits are uncertain, reconcile copies
+    first. Never regenerate over the only surviving copy.
 4. Repeat validation and dry run. Apply the reviewed plan, check the resulting
-   diff and run the generated project's tests before retiring recovery copies.
+    diff and run the generated project's tests before retiring recovery copies.
 
 ## Upgrades and release failures
 
