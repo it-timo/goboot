@@ -36,7 +36,7 @@ func acquireProjectLock(targetProject string) (func() error, error) {
 		"."+filepath.Base(absoluteTarget)+".goboot.lock",
 	)
 	// #nosec G304 -- the lock path is a sibling of the validated target.
-	lockFile, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, projectLockFileMode)
+	lockFile, err := os.OpenFile(lockPath, projectLockOpenFlags, projectLockFileMode)
 	if err != nil {
 		releaseProjectLockEntry(absoluteTarget, entry)
 

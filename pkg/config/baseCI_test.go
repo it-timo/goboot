@@ -56,10 +56,13 @@ var _ = Describe("BaseCIConfig", func() {
 
 	Describe("Validate", func() {
 		Context("with valid config", func() {
-			It("validates successfully", func() {
+			It("validates successfully and trims slice entries", func() {
+				baseCI.GoVersion = []string{" " + goVersion1275 + " "}
+				baseCI.AutoBranches = []string{" " + mainBranch + " ", " release "}
 				err := baseCI.Validate()
 				Expect(err).NotTo(HaveOccurred())
-				Expect(baseCI.AutoBranches).To(Equal([]string{mainBranch, "master"}))
+				Expect(baseCI.GoVersion).To(Equal([]string{goVersion1275}))
+				Expect(baseCI.AutoBranches).To(Equal([]string{mainBranch, "release"}))
 				Expect(baseCI.ImagePolicy).To(Equal("balanced"))
 			})
 
@@ -154,6 +157,15 @@ var _ = Describe("BaseCIConfig", func() {
 				err := baseCI.Validate()
 				Expect(err).To(HaveOccurred())
 				Expect(err.Error()).To(ContainSubstring("missing commands"))
+			})
+
+			It("errors on duplicate case-variant job names", func() {
+				baseCI.Jobs["BUILD"] = &config.CIJob{
+					Commands: []string{"go build ./..."},
+				}
+				err := baseCI.Validate()
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("duplicate job file"))
 			})
 		})
 

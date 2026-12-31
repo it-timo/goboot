@@ -71,6 +71,13 @@ var _ = Describe("BaseTestConfig", func() {
 				err := baseTest.Validate()
 				Expect(err).NotTo(HaveOccurred())
 			})
+
+			It("trims and persists useStyle whitespace", func() {
+				baseTest.UseStyle = " ginkgo "
+				err := baseTest.Validate()
+				Expect(err).NotTo(HaveOccurred())
+				Expect(baseTest.UseStyle).To(Equal(goboottypes.TestStyleGinkgo))
+			})
 		})
 
 		Context("with missing required fields", func() {

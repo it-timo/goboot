@@ -113,12 +113,12 @@ func (bt *BaseTestConfig) fillProfileDefaults() {
 	case goboottypes.ProfileMinimal:
 		bt.TestCMD = "go test ./..."
 	case goboottypes.ProfileEnterprise:
-		bt.TestCMD = "go test -race -shuffle=on -timeout=10m -coverprofile=coverage.txt ./... " +
-			"&& go tool cover -func=coverage.txt; test_status=$?; " +
+		bt.TestCMD = "test_status=0; if go test -race -shuffle=on -timeout=10m -coverprofile=coverage.txt ./...; " +
+			"then go tool cover -func=coverage.txt || test_status=$?; else test_status=$?; fi; " +
 			"rm -f coverage.txt || exit 1; exit \"$test_status\""
 	case goboottypes.ProfileOSS:
-		bt.TestCMD = "go test -race -covermode=atomic -timeout=5m -coverprofile=coverage.txt ./... " +
-			"&& go tool cover -func=coverage.txt; test_status=$?; " +
+		bt.TestCMD = "test_status=0; if go test -race -covermode=atomic -timeout=5m -coverprofile=coverage.txt ./...; " +
+			"then go tool cover -func=coverage.txt || test_status=$?; else test_status=$?; fi; " +
 			"rm -f coverage.txt || exit 1; exit \"$test_status\""
 	default:
 		bt.TestCMD = goboottypes.DefaultGoTestCMD
@@ -127,8 +127,9 @@ func (bt *BaseTestConfig) fillProfileDefaults() {
 
 // validateValues validates enumerated config values.
 func (bt *BaseTestConfig) validateValues() error {
-	if strings.TrimSpace(bt.UseStyle) != goboottypes.TestStyleGinkgo &&
-		strings.TrimSpace(bt.UseStyle) != goboottypes.TestStyleGo {
+	bt.UseStyle = strings.TrimSpace(bt.UseStyle)
+	if bt.UseStyle != goboottypes.TestStyleGinkgo &&
+		bt.UseStyle != goboottypes.TestStyleGo {
 		return fmt.Errorf("useStyle must be '%s' or '%s'", goboottypes.TestStyleGinkgo, goboottypes.TestStyleGo)
 	}
 

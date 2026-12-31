@@ -37,11 +37,17 @@ func serveMCP(ctx context.Context, executable string, args []string, transport m
 	}
 
 	if err != nil {
-		return fmt.Errorf("parse MCP flags: %w", err)
+		return newCommandError(exitUsage, categoryUsage, operationMCP, fmt.Errorf("parse MCP flags: %w", err), nil)
 	}
 
 	if flags.NArg() != 0 {
-		return fmt.Errorf("unexpected MCP arguments: %v", flags.Args())
+		return newCommandError(
+			exitUsage,
+			categoryUsage,
+			operationMCP,
+			fmt.Errorf("unexpected MCP arguments: %v", flags.Args()),
+			nil,
+		)
 	}
 
 	directory, err := filepath.Abs(*workspace)

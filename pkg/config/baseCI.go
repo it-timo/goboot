@@ -3,7 +3,9 @@ package config
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/it-timo/goboot/pkg/goboottypes"
@@ -132,7 +134,7 @@ func (bc *BaseCIConfig) validateRequiredFields() error {
 
 // validateGoVersion rejects blank goVersions entries.
 func (bc *BaseCIConfig) validateGoVersion() error {
-	for _, version := range bc.GoVersion {
+	for index, version := range bc.GoVersion {
 		trimmed := strings.TrimSpace(version)
 		if trimmed == "" {
 			return errors.New("invalid config: goVersions contains empty string")
@@ -141,6 +143,8 @@ func (bc *BaseCIConfig) validateGoVersion() error {
 		if !goVersionPattern.MatchString(trimmed) {
 			return fmt.Errorf("invalid config: goVersion %q is not supported", version)
 		}
+
+		bc.GoVersion[index] = trimmed
 	}
 
 	return nil
@@ -154,7 +158,7 @@ func (bc *BaseCIConfig) validateAutoBranches() error {
 		return nil
 	}
 
-	for _, branch := range bc.AutoBranches {
+	for index, branch := range bc.AutoBranches {
 		trimmed := strings.TrimSpace(branch)
 		if trimmed == "" {
 			return errors.New("invalid config: autoBranches contains empty string")
@@ -163,6 +167,8 @@ func (bc *BaseCIConfig) validateAutoBranches() error {
 		if !branchPattern.MatchString(trimmed) {
 			return fmt.Errorf("invalid config: autoBranch %q is not supported", branch)
 		}
+
+		bc.AutoBranches[index] = trimmed
 	}
 
 	return nil
@@ -189,7 +195,10 @@ func (bc *BaseCIConfig) validateImagePolicy() error {
 
 // validateJobs validates configured CI job definitions.
 func (bc *BaseCIConfig) validateJobs() error {
-	for name, job := range bc.Jobs {
+	seen := make(map[string]string, len(bc.Jobs))
+
+	for _, name := range slices.Sorted(maps.Keys(bc.Jobs)) {
+		job := bc.Jobs[name]
 		if job == nil {
 			return fmt.Errorf("invalid config: job %q is nil", name)
 		}
@@ -203,6 +212,12 @@ func (bc *BaseCIConfig) validateJobs() error {
 		default:
 			return fmt.Errorf("invalid config: job %q has invalid job name", name)
 		}
+
+		if existing, duplicate := seen[job.File]; duplicate {
+			return fmt.Errorf("invalid config: duplicate job file %q for jobs %q and %q", job.File, existing, name)
+		}
+
+		seen[job.File] = name
 
 		if len(job.Commands) == 0 {
 			return fmt.Errorf("invalid config: job %q missing commands", name)

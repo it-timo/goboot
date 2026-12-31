@@ -8,9 +8,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"golang.org/x/mod/modfile"
 )
+
+const goModTidyTimeout = 2 * time.Minute
 
 type localReplacementKey struct {
 	oldPath    string
@@ -62,7 +65,10 @@ func (gb *GoBoot) runGoModTidy(execute bool, projectRoot, targetProject string) 
 		return fmt.Errorf("failed to prepare local replacements for staged tidy: %w", err)
 	}
 
-	cmd := exec.CommandContext(context.Background(), "go", "mod", "tidy")
+	ctx, cancel := context.WithTimeout(context.Background(), goModTidyTimeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "go", "mod", "tidy")
 	cmd.Dir = projectRoot
 	gb.log.Info().Str("project_root", projectRoot).Msg("running go mod tidy")
 
@@ -268,8 +274,13 @@ func writeGoModFile(goModPath string, modFile *modfile.File, mode os.FileMode) e
 }
 
 func setLocalReplacementPath(replacement *modfile.Replace, path string) {
+	replacement.New.Path = path
+	if replacement.Syntax == nil {
+		return
+	}
+
 	var tokens []string
-	if replacement.Syntax == nil || !replacement.Syntax.InBlock {
+	if !replacement.Syntax.InBlock {
 		tokens = append(tokens, "replace")
 	}
 
@@ -283,6 +294,5 @@ func setLocalReplacementPath(replacement *modfile.Replace, path string) {
 		tokens = append(tokens, replacement.New.Version)
 	}
 
-	replacement.New.Path = path
 	replacement.Syntax.Token = tokens
 }

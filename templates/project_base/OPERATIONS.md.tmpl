@@ -1,0 +1,30 @@
+{{/* goboot:optional */ -}}
+# Operating {{.ProjectName}}
+
+From the repository root, use Go {{.UsedGoVersion}} to check the CLI with
+`go run ./cmd/{{.LowerProjectName}} --help`. Verify that the runtime account
+can read the selected configuration. A configuration error exits with code 1.
+Check the path, permissions and YAML keys before retrying.
+{{ if .Docs.Dockerfile }}
+## Image verification
+
+Build with `docker build -t {{.LowerProjectName}}:local .` and run
+`docker run --rm {{.LowerProjectName}}:local --help` on a compatible Linux
+AMD64 runtime. Verify the configured image with a read-only configuration
+mount before promoting it. Keep the previous image digest for rollback.
+{{ end -}}
+{{ if .Docs.Compose }}
+## Compose verification
+
+Run `docker compose config` to validate the resolved service definition.
+Check mounts and published ports before starting it. Keep resolved secrets
+out of support logs. Restore the last working definition if startup fails.
+{{ end -}}
+{{ if .Docs.Release }}
+## Release recovery
+
+Follow [RELEASE.md](RELEASE.md). Test the extracted binary with `--help`
+and a known-good configuration. Stop promotion on a checksum mismatch.
+Restore the previous verified archive and matching configuration. Publish
+corrections under a new tag.
+{{ end -}}

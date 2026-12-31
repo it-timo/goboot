@@ -147,7 +147,7 @@ linters:
             - $gostd               #  Standard library allowed
             - {{.RepoImportPath}}  #  Internal modules
 {{ range .AllowedPackages }}
-            - {{ . }}
+            - "{{ . }}"
 {{ end }}
           deny:
             - pkg: "math/rand$"  #  Discourage the use of insecure random generators.

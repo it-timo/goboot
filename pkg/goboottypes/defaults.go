@@ -34,8 +34,8 @@ const (
 // Default test commands.
 const (
 	// DefaultGoTestCMD is the default command for running tests.
-	DefaultGoTestCMD = "go test -race -timeout=5m -coverprofile=coverage.txt ./... " +
-		"&& go tool cover -func=coverage.txt; test_status=$?; " +
+	DefaultGoTestCMD = "test_status=0; if go test -race -timeout=5m -coverprofile=coverage.txt ./...; " +
+		"then go tool cover -func=coverage.txt || test_status=$?; else test_status=$?; fi; " +
 		"rm -f coverage.txt || exit 1; exit \"$test_status\""
 )
 

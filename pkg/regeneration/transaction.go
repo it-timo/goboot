@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/it-timo/goboot/pkg/goboottypes"
 )
@@ -123,9 +124,7 @@ func restoreCandidateModes(candidatePath, stagedProject, targetProject string) e
 		return fmt.Errorf("failed to inspect candidate directories: %w", err)
 	}
 
-	for index := len(directories) - 1; index >= 0; index-- {
-		directory := directories[index]
-
+	for _, directory := range slices.Backward(directories) {
 		err = os.Chmod(directory.path, directory.mode.Perm())
 		if err != nil {
 			return fmt.Errorf("failed to restore directory mode for %q: %w", directory.path, err)

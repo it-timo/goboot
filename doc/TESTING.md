@@ -325,3 +325,20 @@ Tests can be run in CI using the same entrypoints:
 - [Ginkgo Documentation](https://onsi.github.io/ginkgo/)
 - [Gomega Matchers](https://onsi.github.io/gomega/)
 - [Go Testing Best Practices](https://go.dev/doc/tutorial/add-a-test)
+
+## Invariant regression matrix
+
+Use these cases to review [behavioral invariants](INVARIANTS.md). The last
+column identifies where to start collecting evidence. Record the command,
+observed result and any untested cases in the change or release review.
+
+| ID | Positive case | Negative or recovery case | Evidence |
+| --- | --- | --- | --- |
+| GB-001 | Create nested files under a valid root | Reject aliased roots and file/directory collisions without changing an external sentinel | [Root tests](../pkg/gobootutils/utils_test.go), [regeneration tests](../pkg/regeneration/regeneration_test.go) |
+| GB-002 | Validate enabled services without generating | Reject malformed YAML and missing required fields, compare target before and after | [Config tests](../pkg/config/goboot_test.go), [CLI tests](../cmd/goboot/main_test.go) |
+| GB-003 | Update untouched managed files | Keep unrelated files and reject edited or stale managed files | [Ownership cases](../pkg/regeneration/regeneration_test.go), [guide lifecycle](../cmd/goboot/main_e2e_test.go) |
+| GB-004 | Publish a complete candidate | Fail the commit rename, inspect the restored tree and retry | [Swap fault injection](../pkg/regeneration/transaction_internal_test.go), [recovery procedure](OPERATIONS.md#interrupted-generation) |
+| GB-005 | Bound concurrent workers and wait for completion | Contend for one target and verify stable error reporting across workers | [Lock tests](../pkg/regeneration/project_lock_test.go), [worker tests](../pkg/goboot/service_internal_test.go) |
+| GB-006 | Parse successful JSON and version output | Reject unsupported flags and check write failures and workspace errors | [CLI tests](../cmd/goboot/main_test.go), [MCP tests](../cmd/goboot/mcp_test.go) |
+| GB-007 | Generate both test styles and compare the base-only paths | Disable a service and check stale guides, overrides and provider-specific output | [End-to-end tests](../cmd/goboot/main_e2e_test.go), [golden paths](../testdata/golden/base_project.paths), [CI tests](../pkg/baseci/template_contract_test.go) |
+| GB-008 | Install and upgrade a candidate, then generate offline | Reject altered assets or missing evidence before promotion | [Upgrade script](../scripts/verify_install_upgrade.sh), [artifact checks](../scripts/verify_release_artifacts.sh), [release gates](release-candidate.md) |

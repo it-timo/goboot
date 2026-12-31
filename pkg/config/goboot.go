@@ -121,6 +121,8 @@ func (gb *GoBoot) Init() error {
 		gb.logger.Debug().Str("service_id", svc.ID).Msg("service config loaded")
 	}
 
+	gb.ConfManager.configureProjectDocs()
+
 	return nil
 }
 
@@ -192,8 +194,7 @@ func (gb *GoBoot) validateRequiredFields() error {
 		}
 
 		// Report repoUrl once, even if multiple dependent services are enabled.
-		isExempt := svc.ID == goboottypes.ServiceNameBaseProject ||
-			svc.ID == goboottypes.ServiceNameBaseLint ||
+		isExempt := svc.ID == goboottypes.ServiceNameBaseLint ||
 			svc.ID == goboottypes.ServiceNameBaseTest ||
 			svc.ID == goboottypes.ServiceNameBaseCI ||
 			svc.ID == goboottypes.ServiceNameBaseLogger ||
@@ -206,8 +207,6 @@ func (gb *GoBoot) validateRequiredFields() error {
 				importPathMissing = true
 
 				missing = append(missing, "repoUrl")
-
-				continue
 			}
 		}
 
@@ -278,7 +277,7 @@ func createServiceConfig(id, projectName string) ServiceConfig {
 }
 
 // readYMLConfig reads confPath and unmarshals YAML into cfg.
-func readYMLConfig(confPath string, cfg interface{}) error {
+func readYMLConfig(confPath string, cfg any) error {
 	curPath, err := filepath.Abs(path.Clean(confPath))
 	if err != nil {
 		return fmt.Errorf("failed to resolve config path: %w", err)
@@ -295,6 +294,17 @@ func readYMLConfig(confPath string, cfg interface{}) error {
 	err = decoder.Decode(cfg)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return fmt.Errorf("failed to unmarshal config: %w", err)
+	}
+
+	if err == nil {
+		var extra any
+		if extraErr := decoder.Decode(&extra); !errors.Is(extraErr, io.EOF) {
+			if extraErr == nil {
+				return errors.New("failed to unmarshal config: unexpected trailing YAML document")
+			}
+
+			return fmt.Errorf("failed to unmarshal config: %w", extraErr)
+		}
 	}
 
 	return nil

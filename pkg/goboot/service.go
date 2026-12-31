@@ -2,7 +2,8 @@ package goboot
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -149,7 +150,7 @@ func (sm *serviceManager) regularServiceIDs() []string {
 		serviceIDs = append(serviceIDs, serviceID)
 	}
 
-	sort.Strings(serviceIDs)
+	slices.Sort(serviceIDs)
 
 	return serviceIDs
 }
@@ -179,18 +180,14 @@ func (sm *serviceManager) runRegularServicesParallel(serviceIDs []string) error 
 	var workers sync.WaitGroup
 
 	for range workerCount {
-		workers.Add(1)
-
-		go func() {
-			defer workers.Done()
-
+		workers.Go(func() {
 			for serviceID := range workQueue {
 				results <- serviceRunResult{
 					serviceID: serviceID,
 					err:       sm.runRegularService(serviceID),
 				}
 			}
-		}()
+		})
 	}
 
 	workers.Wait()
@@ -222,12 +219,7 @@ func (sm *serviceManager) runRegularService(serviceID string) error {
 
 // assignConfigs calls SetConfig for each registered service with loaded config.
 func (sm *serviceManager) assignConfigs() error {
-	serviceIDs := make([]string, 0, len(sm.services))
-	for serviceID := range sm.services {
-		serviceIDs = append(serviceIDs, serviceID)
-	}
-
-	sort.Strings(serviceIDs)
+	serviceIDs := slices.Sorted(maps.Keys(sm.services))
 
 	for _, curID := range serviceIDs {
 		svc := sm.services[curID]
@@ -267,24 +259,12 @@ func (sm *serviceManager) assignConfigs() error {
 
 // isPriorService reports whether id is in the prior phase.
 func (sm *serviceManager) isPriorService(id string) bool {
-	for _, ps := range sm.priorServiceIDs {
-		if ps == id {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(sm.priorServiceIDs, id)
 }
 
 // isSubsequentService reports whether id is in the subsequent phase.
 func (sm *serviceManager) isSubsequentService(id string) bool {
-	for _, ps := range sm.subsequentServiceIDs {
-		if ps == id {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(sm.subsequentServiceIDs, id)
 }
 
 // runPriorServices executes configured prior-phase services.

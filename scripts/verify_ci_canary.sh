@@ -150,7 +150,11 @@ run_gitlab_stage_jobs() {
     set -e
     gitlab_jobs_for_stage "${stage}"
   )"
-  mapfile -t jobs <<<"${jobs_output}"
+  if [[ -n "${jobs_output}" ]]; then
+    mapfile -t jobs <<<"${jobs_output}"
+  else
+    jobs=()
+  fi
 
   for job in "${jobs[@]}"; do
     if [[ -n "${excluded_job}" && "${job}" == "${excluded_job}" ]]; then
@@ -221,7 +225,7 @@ services:
     enabled: true
 YAML
 
-  run_step "Generate IntroGitHubCanary for generated GitHub CI canary" "go run cmd/goboot/main.go --config '${goboot_cfg}'"
+  run_step "Generate IntroGitHubCanary for generated GitHub CI canary" "go run ./cmd/goboot --config '${goboot_cfg}'"
   GITHUB_CANARY_OUTPUT_DIR="${GITHUB_CANARY_TEMP_DIR}/outputs/IntroGitHubCanary"
 
   if [[ ! -d "${GITHUB_CANARY_OUTPUT_DIR}/.github/workflows" ]]; then
@@ -256,7 +260,7 @@ if [[ "${SKIP_GENERATE}" != "true" ]]; then
   if [[ -d "${OUTPUT_DIR}" ]]; then
     run_step "Reset existing outputs/IntroProject" "rm -rf '${OUTPUT_DIR}'"
   fi
-  run_step "Generate IntroProject from default config" "go run cmd/goboot/main.go"
+  run_step "Generate IntroProject from default config" "go run ./cmd/goboot"
 fi
 
 if [[ ! -d "${OUTPUT_DIR}" ]]; then

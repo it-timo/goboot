@@ -8,6 +8,7 @@ Errors during any stage cause early termination.
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -15,6 +16,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/it-timo/goboot/pkg/config"
@@ -49,11 +51,14 @@ type cliOptions struct {
 	showVersion        bool
 }
 
-func writeOutputLine(msg string) {
-	_, err := io.WriteString(outputWriter, msg+"\n")
-	if err != nil {
+func writeOutputLine(msg string) error {
+	if _, err := io.WriteString(outputWriter, msg+"\n"); err != nil {
 		log.Error().Err(err).Msg("failed to write to CLI output")
+
+		return fmt.Errorf("failed to write CLI output: %w", err)
 	}
+
+	return nil
 }
 
 func parseCLIOptions(args []string) (cliOptions, error) {
@@ -82,8 +87,23 @@ func parseCLIOptions(args []string) (cliOptions, error) {
 	err := flagSet.Parse(args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			flagSet.SetOutput(outputWriter)
+			var usage bytes.Buffer
+
+			flagSet.SetOutput(&usage)
 			flagSet.Usage()
+
+			if format, formatErr := parseOutputFormat(opts.outputFormat); formatErr == nil && format == outputJSON {
+				if writeErr := writeSuccess(opts, successResult{
+					Operation: operationHelp,
+					Message:   strings.TrimRight(usage.String(), "\n"),
+				}); writeErr != nil {
+					return opts, writeErr
+				}
+			} else if _, writeErr := io.WriteString(outputWriter, usage.String()); writeErr != nil {
+				log.Error().Err(writeErr).Msg("failed to write to CLI output")
+
+				return opts, newOutputWriteError(operationHelp, fmt.Errorf("failed to write CLI output: %w", writeErr))
+			}
 
 			return cliOptions{}, flag.ErrHelp
 		}
@@ -133,13 +153,14 @@ func run(args []string) error {
 	}
 
 	if err != nil {
-		err = newCommandError(exitUsage, categoryUsage, operationForOptions(opts), err, nil)
+		if _, ok := errors.AsType[*commandError](err); !ok {
+			err = newCommandError(exitUsage, categoryUsage, operationForOptions(opts), err, nil)
+		}
 	} else {
 		err = runCommand(opts)
 	}
 
-	var commandErr *commandError
-	if errors.As(err, &commandErr) {
+	if commandErr, ok := errors.AsType[*commandError](err); ok {
 		commandErr.format, _ = parseOutputFormat(opts.outputFormat)
 	}
 
@@ -148,12 +169,10 @@ func run(args []string) error {
 
 func runCommand(opts cliOptions) error {
 	if opts.showVersion {
-		writeSuccess(opts, successResult{
+		return writeSuccess(opts, successResult{
 			Operation: operationVersion,
 			Message:   "goboot " + version,
 		})
-
-		return nil
 	}
 
 	level, err := zerolog.ParseLevel(opts.logLevel)
@@ -181,14 +200,12 @@ func runCommand(opts cliOptions) error {
 	}
 
 	if opts.validateOnly {
-		writeSuccess(opts, successResult{
+		return writeSuccess(opts, successResult{
 			Operation: operationValidate,
 			Config:    opts.configPath,
 			Project:   cfg.ProjectName,
 			Message:   "configuration is valid.",
 		})
-
-		return nil
 	}
 
 	return runGenerationCommand(opts, cfg, logger)
@@ -221,9 +238,7 @@ func runGenerationCommand(opts cliOptions, cfg *config.GoBoot, logger zerolog.Lo
 		result.Plan = &plan
 	}
 
-	writeSuccess(opts, result)
-
-	return nil
+	return writeSuccess(opts, result)
 }
 
 func executeGeneration(opts cliOptions, cfg *config.GoBoot, logger zerolog.Logger) (regeneration.Plan, error) {
@@ -389,7 +404,7 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
 		if err := runMCP(context.Background(), os.Args[2:]); err != nil {
 			log.Error().Err(err).Msg("goboot MCP failed")
-			exitFunc(exitInternal)
+			exitFunc(commandExitCode(err))
 		}
 
 		return

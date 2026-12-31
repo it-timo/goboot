@@ -30,6 +30,8 @@ const (
 	operationValidate = "validate"
 	operationDryRun   = "dry-run"
 	operationVersion  = "version"
+	operationHelp     = "help"
+	operationMCP      = "mcp"
 )
 
 type outputFormat string
@@ -40,12 +42,20 @@ const (
 )
 
 type commandError struct {
-	format    outputFormat
-	code      int
-	category  string
-	operation string
-	plan      *regeneration.Plan
-	err       error
+	format         outputFormat
+	code           int
+	category       string
+	operation      string
+	plan           *regeneration.Plan
+	suppressOutput bool
+	err            error
+}
+
+func newOutputWriteError(operation string, err error) *commandError {
+	cmdErr := newCommandError(exitInternal, categoryInternal, operation, err, nil)
+	cmdErr.suppressOutput = true
+
+	return cmdErr
 }
 
 func newCommandError(
@@ -120,30 +130,37 @@ func operationForOptions(opts cliOptions) string {
 }
 
 func commandExitCode(err error) int {
-	var typedErr *commandError
-	if errors.As(err, &typedErr) {
+	if typedErr, ok := errors.AsType[*commandError](err); ok {
 		return typedErr.code
 	}
 
 	return exitInternal
 }
 
-func writeSuccess(opts cliOptions, result successResult) {
+func writeSuccess(opts cliOptions, result successResult) error {
 	result.Status = "success"
 	result.Version = version
 
 	format, err := parseOutputFormat(opts.outputFormat)
 	if err == nil && format == outputJSON {
-		writeJSON(result)
+		if writeErr := writeJSON(result); writeErr != nil {
+			return newOutputWriteError(result.Operation, writeErr)
+		}
 
-		return
+		return nil
 	}
 
 	if result.Plan != nil {
-		writeOutputLine(result.Plan.String())
+		if writeErr := writeOutputLine(result.Plan.String()); writeErr != nil {
+			return newOutputWriteError(result.Operation, writeErr)
+		}
 	}
 
-	writeOutputLine(result.Message)
+	if writeErr := writeOutputLine(result.Message); writeErr != nil {
+		return newOutputWriteError(result.Operation, writeErr)
+	}
+
+	return nil
 }
 
 func writeCommandError(err error) {
@@ -158,9 +175,11 @@ func writeCommandError(err error) {
 
 	format := outputHuman
 
-	var typedErr *commandError
+	if typedErr, ok := errors.AsType[*commandError](err); ok {
+		if typedErr.suppressOutput {
+			return
+		}
 
-	if errors.As(err, &typedErr) {
 		format = typedErr.format
 		result.Operation = typedErr.operation
 		result.Category = typedErr.category
@@ -168,25 +187,25 @@ func writeCommandError(err error) {
 	}
 
 	if format == outputJSON {
-		writeJSON(result)
+		_ = writeJSON(result)
 
 		return
 	}
 
 	if result.Plan != nil {
-		writeOutputLine(result.Plan.String())
+		_ = writeOutputLine(result.Plan.String())
 	}
 
-	writeOutputLine(result.Message)
+	_ = writeOutputLine(result.Message)
 }
 
-func writeJSON(value any) {
+func writeJSON(value any) error {
 	content, err := json.Marshal(value)
 	if err != nil {
-		writeOutputLine(`{"status":"error","exitCode":1,"category":"internal","message":"failed to encode output"}`)
+		fallbackErr := writeOutputLine(`{"status":"error","exitCode":1,"category":"internal","message":"failed to encode output"}`)
 
-		return
+		return errors.Join(fmt.Errorf("failed to encode JSON output: %w", err), fallbackErr)
 	}
 
-	writeOutputLine(string(content))
+	return writeOutputLine(string(content))
 }

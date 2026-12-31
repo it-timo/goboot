@@ -37,18 +37,20 @@ echo "Running checkmake..."
 "${DOCKER_CMD[@]}" "${CHECKMAKE_IMAGE}" Makefile
 echo "checkmake passed"
 
+MARKDOWN_FILES_LIST="$(mktemp)"
+SH_FILES_LIST="$(mktemp)"
+trap 'rm -f "${MARKDOWN_FILES_LIST}" "${SH_FILES_LIST}"' EXIT
+
 echo "Running markdownlint..."
 
-# shellcheck disable=SC2312 # find failures are still surfaced by set -e in this script context.
-mapfile -d '' -t MARKDOWN_FILES < <(
-  find . \
-    -path './.git' -prune -o \
-    -path './.idea' -prune -o \
-    -path './.gitlab-ci-local' -prune -o \
-    -path './bin' -prune -o \
-    -path './outputs' -prune -o \
-    -type f -name "*.md" -print0
-)
+find . \
+  -path './.git' -prune -o \
+  -path './.idea' -prune -o \
+  -path './.gitlab-ci-local' -prune -o \
+  -path './bin' -prune -o \
+  -path './outputs' -prune -o \
+  -type f -name "*.md" -print0 >"${MARKDOWN_FILES_LIST}"
+mapfile -d '' -t MARKDOWN_FILES <"${MARKDOWN_FILES_LIST}"
 
 if ((${#MARKDOWN_FILES[@]} == 0)); then
   echo "No Markdown files found to lint."
@@ -59,16 +61,14 @@ fi
 
 echo "Running shellcheck..."
 
-# shellcheck disable=SC2312 # find failures are still surfaced by set -e in this script context.
-mapfile -d '' -t SH_FILES < <(
-  find . \
-    -path './.git' -prune -o \
-    -path './.idea' -prune -o \
-    -path './.gitlab-ci-local' -prune -o \
-    -path './bin' -prune -o \
-    -path './outputs' -prune -o \
-    -type f -name "*.sh" -print0
-)
+find . \
+  -path './.git' -prune -o \
+  -path './.idea' -prune -o \
+  -path './.gitlab-ci-local' -prune -o \
+  -path './bin' -prune -o \
+  -path './outputs' -prune -o \
+  -type f -name "*.sh" -print0 >"${SH_FILES_LIST}"
+mapfile -d '' -t SH_FILES <"${SH_FILES_LIST}"
 
 if ((${#SH_FILES[@]} == 0)); then
   echo "No shell scripts found to lint."

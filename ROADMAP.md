@@ -196,7 +196,48 @@ Generated projects are expected to be **lint-clean and test-passing on the first
 
 ---
 
+## Stable release evidence
+
+Use the [release candidate checklist](doc/release-candidate.md) for each
+candidate. Keep the existing stability, coverage and performance criteria above.
+Record evidence against a specific candidate before announcing v1.
+
+- [ ] Record the start and end revisions of the compatibility window. Review
+  flag, exit code, JSON, YAML and template override changes against the
+  [public contract](doc/cli-config-contract.md).
+- [ ] Generate disposable projects for a CGO-backed CLI, a pure Go CLI and an
+  embedded web UI. For each, save the config, first failed check if any,
+  manual corrections and time to the first passing build. Use synthetic data.
+- [ ] Repeat generation from the installed archive offline. Edit one managed
+  file, run the dry run and confirm the conflict leaves the edit intact.
+  Follow the documented upgrade path and compare the resulting tree.
+- [ ] Attach the compatibility matrix, race coverage, benchmark comparison,
+  archive checksums, signature verification and SBOM results to the release
+  review. Reproduce any failure on the same revision before changing defaults.
+- [ ] Have a fresh user follow the quickstart and upgrade instructions without
+  a source checkout. Fix each undocumented prerequisite and repeat.
+
 ## Beyond 1.0
+
+### First experiments after stabilization
+
+Choose one experiment at a time based on repeated consumer requests. Keep
+the minimal profile unchanged. Each experiment needs a generated example,
+an upgrade fixture, an opt-out test and a maintenance owner.
+
+1. **Quality checks.** Compare generated local and hosted checks on two
+   consumers. Inject formatting, module and documentation failures. Require
+   consistent exit behavior before extracting a reusable check.
+2. **Testing and observability.** Try an optional HTTP example with readiness,
+   shutdown, structured logs and service metrics. Add one disposable integration
+   fixture. Demonstrate teardown after cancellation and verify that opting out
+   leaves no service dependencies in the generated module.
+3. **Distribution.** If two CLI consumers need Debian packages, generate an
+   optional packaging example through the existing release toolchain. Verify
+   install, upgrade, checksum and removal in a clean environment. Defer
+   repository hosting until someone owns key management and updates.
+
+### Longer-term options
 
 - External service plugins
 - Community templates

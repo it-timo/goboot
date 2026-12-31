@@ -12,6 +12,11 @@ if [[ ! -f "${COVER_FILE}" ]]; then
   exit 1
 fi
 
+if [[ ! "${MIN_COVERAGE}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+  echo "Invalid minimum coverage threshold: ${MIN_COVERAGE} (expected number in 0..100)" >&2
+  exit 1
+fi
+
 total_coverage="$(
   go tool cover -func="${COVER_FILE}" |
     awk '/^total:/ { gsub("%", "", $3); print $3 }'
@@ -24,6 +29,11 @@ fi
 
 awk -v actual="${total_coverage}" -v minimum="${MIN_COVERAGE}" '
   BEGIN {
+    if (minimum + 0 < 0 || minimum + 0 > 100) {
+      printf "invalid minimum coverage threshold: %s (expected 0..100)\n", minimum > "/dev/stderr"
+      exit 1
+    }
+
     if (actual + 0 < minimum + 0) {
       printf "coverage %.1f%% is below required %.1f%%\n", actual, minimum > "/dev/stderr"
       exit 1

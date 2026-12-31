@@ -221,6 +221,45 @@ var _ = Describe("BaseLintConfig", func() {
 				Expect(err.Error()).To(ContainSubstring(goboottypes.LinterGo))
 			})
 		})
+
+		Context("with allowedPackages validation", func() {
+			It("accepts valid package patterns and trims surrounding spaces", func() {
+				baseLint.AllowedPackages = []string{
+					"$gostd",
+					" gopkg.in/yaml.v3 ",
+					"github.com/onsi/ginkgo/v2",
+					"github.com/example/pkg/*",
+					"github.com/example/exact$",
+				}
+
+				Expect(baseLint.Validate()).To(Succeed())
+				Expect(baseLint.AllowedPackages).To(Equal([]string{
+					"$gostd",
+					"gopkg.in/yaml.v3",
+					"github.com/onsi/ginkgo/v2",
+					"github.com/example/pkg/*",
+					"github.com/example/exact$",
+				}))
+			})
+
+			DescribeTable("rejects unsafe or invalid allowedPackages entries",
+				func(entry string) {
+					baseLint.AllowedPackages = []string{entry}
+					err := baseLint.Validate()
+					Expect(err).To(HaveOccurred())
+					Expect(err.Error()).To(ContainSubstring("allowedPackage"))
+				},
+				Entry("empty", ""),
+				Entry("whitespace only", "   "),
+				Entry("newline injection", "github.com/foo/bar\n  - evil"),
+				Entry("carriage return injection", "github.com/foo/bar\revil"),
+				Entry("yaml mapping colon", "foo: bar"),
+				Entry("quotes", `"github.com/foo/bar"`),
+				Entry("embedded space", "github.com/foo bar"),
+				Entry("leading yaml alias marker", "*alias"),
+				Entry("comment hash", "github.com/foo # comment"),
+			)
+		})
 	})
 
 	Describe("ReadConfig", func() {

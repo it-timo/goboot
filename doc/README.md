@@ -26,6 +26,9 @@ Use this folder as the main documentation hub after `README.md`.
 
 ## Architecture and Policies
 
+- [INVARIANTS.md](./INVARIANTS.md) defines observable guarantees and verification requirements.
+- [CONTRACTS.md](./CONTRACTS.md) maps public boundaries to their sources and implementations.
+- [OPERATIONS.md](./OPERATIONS.md) covers prerequisites, conflicts, interruption and upgrade recovery.
 - [`ci.md`](./ci.md): CI policy model and provider behavior.
 - [`ci-step1-contract.md`](./ci-step1-contract.md): CI step-1 contract details.
 - [`adr/`](./adr): architecture decision records.

@@ -2,14 +2,51 @@ package config
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/it-timo/goboot/pkg/goboottypes"
 )
 
+// ProjectDocs describes the integration boundaries selected by registered services.
+type ProjectDocs struct {
+	CI                                  string
+	Dockerfile, Compose, Release, Tests bool
+}
+
+// Operations reports whether the project has deployment or release artifacts.
+func (d ProjectDocs) Operations() bool { return d.Dockerfile || d.Compose || d.Release }
+
+// Contracts reports whether the project has an integration boundary to document.
+func (d ProjectDocs) Contracts() bool { return d.CI != "" || d.Operations() }
+
+// Derive documentation after registration so YAML service order has no effect.
+func (cm *Manager) configureProjectDocs() {
+	cfg, _ := cm.GetRegistrar(goboottypes.ServiceNameBaseProject)
+	project, ok := cfg.(*BaseProjectConfig)
+	if !ok {
+		return
+	}
+	var docs ProjectDocs
+	if _, enabled := cm.GetService(goboottypes.ServiceNameBaseCI); enabled {
+		docs.CI = strings.ToLower(strings.TrimSpace(project.GitProvider))
+	}
+	_, docs.Release = cm.GetService(goboottypes.ServiceNameBaseRelease)
+	_, docs.Tests = cm.GetService(goboottypes.ServiceNameBaseTest)
+	cfg, _ = cm.GetService(goboottypes.ServiceNameBaseDocker)
+	if docker, ok := cfg.(*BaseDockerConfig); ok {
+		docs.Dockerfile = slices.Contains(docker.FileList, "dockerfile")
+		docs.Compose = slices.Contains(docker.FileList, "compose")
+	}
+	project.Docs = docs
+}
+
 // BaseProjectConfig contains template inputs for base project generation.
 type BaseProjectConfig struct {
+	// Docs is derived from enabled services, never from project YAML.
+	Docs ProjectDocs `yaml:"-"`
+
 	// SourcePath points to project templates.
 	SourcePath string `yaml:"sourcePath"`
 
@@ -98,7 +135,7 @@ func (bp *BaseProjectConfig) Validate() error {
 	}
 
 	if strings.TrimSpace(bp.ProjectURL) == "" {
-		missing = append(missing, "projectUrl")
+		missing = append(missing, "repoUrl")
 	}
 
 	if strings.TrimSpace(bp.ProjectName) == "" {

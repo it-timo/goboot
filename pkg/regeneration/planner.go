@@ -2,15 +2,17 @@ package regeneration
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/it-timo/goboot/pkg/goboottypes"
@@ -325,8 +327,8 @@ func resolvePathWithExistingAncestor(path string) (string, error) {
 	for {
 		resolvedPath, resolveErr := filepath.EvalSymlinks(currentPath)
 		if resolveErr == nil {
-			for index := len(missingComponents) - 1; index >= 0; index-- {
-				resolvedPath = filepath.Join(resolvedPath, missingComponents[index])
+			for _, missingComponent := range slices.Backward(missingComponents) {
+				resolvedPath = filepath.Join(resolvedPath, missingComponent)
 			}
 
 			return filepath.Clean(resolvedPath), nil
@@ -529,19 +531,9 @@ func resolveFilesystemAliases(
 	current map[string]fileState,
 	previous map[string]ManifestFile,
 ) (map[string]fileState, map[string]ManifestFile, error) {
-	desiredPaths := make([]string, 0, len(desired))
-	for path := range desired {
-		desiredPaths = append(desiredPaths, path)
-	}
+	desiredPaths := slices.Sorted(maps.Keys(desired))
 
-	sort.Strings(desiredPaths)
-
-	currentPaths := make([]string, 0, len(current))
-	for path := range current {
-		currentPaths = append(currentPaths, path)
-	}
-
-	sort.Strings(currentPaths)
+	currentPaths := slices.Sorted(maps.Keys(current))
 
 	for _, desiredPath := range desiredPaths {
 		if _, found := current[desiredPath]; found {
@@ -662,14 +654,7 @@ func combinedPaths(desired map[string]fileState, previous map[string]ManifestFil
 		pathSet[path] = struct{}{}
 	}
 
-	paths := make([]string, 0, len(pathSet))
-	for path := range pathSet {
-		paths = append(paths, path)
-	}
-
-	sort.Strings(paths)
-
-	return paths
+	return slices.Sorted(maps.Keys(pathSet))
 }
 
 func planPath(
@@ -777,8 +762,8 @@ func addManifestChange(plan Plan, targetProject string, manifestRaw []byte) Plan
 	}
 
 	plan.Changes = append(plan.Changes, Change{Path: ManifestFileName, Action: action, Reason: reason})
-	sort.Slice(plan.Changes, func(firstIndex, secondIndex int) bool {
-		return plan.Changes[firstIndex].Path < plan.Changes[secondIndex].Path
+	slices.SortFunc(plan.Changes, func(first, second Change) int {
+		return cmp.Compare(first.Path, second.Path)
 	})
 
 	return plan

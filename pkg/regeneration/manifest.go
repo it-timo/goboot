@@ -2,6 +2,7 @@ package regeneration
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -10,7 +11,8 @@ import (
 	"os"
 	pathpkg "path"
 	"path/filepath"
-	"sort"
+	"runtime"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -49,8 +51,19 @@ func readManifest(projectPath string) (*Manifest, error) {
 		return nil, fmt.Errorf("failed to decode regeneration manifest: %w", err)
 	}
 
+	if err == nil {
+		var extra any
+		if extraErr := decoder.Decode(&extra); !errors.Is(extraErr, io.EOF) {
+			if extraErr == nil {
+				return nil, errors.New("failed to decode regeneration manifest: unexpected trailing YAML document")
+			}
+
+			return nil, fmt.Errorf("failed to decode regeneration manifest: %w", extraErr)
+		}
+	}
+
 	for index := range manifest.Files {
-		manifest.Files[index].Path = strings.ReplaceAll(manifest.Files[index].Path, `\`, "/")
+		manifest.Files[index].Path = normalizeManifestPath(projectPath, manifest.Files[index].Path)
 	}
 
 	err = validateManifest(manifest)
@@ -92,11 +105,24 @@ func validateManifest(manifest Manifest) error {
 	return nil
 }
 
+func normalizeManifestPath(projectPath, rawPath string) string {
+	if runtime.GOOS != "windows" && strings.Contains(rawPath, `\`) {
+		if validateManifestPath(rawPath) == nil {
+			// #nosec G703 -- validateManifestPath rejects traversal and absolute paths.
+			if _, err := os.Lstat(filepath.Join(projectPath, rawPath)); err == nil {
+				return rawPath
+			}
+		}
+	}
+
+	return strings.ReplaceAll(rawPath, `\`, "/")
+}
+
 func validateManifestPath(path string) error {
 	cleanPath := pathpkg.Clean(path)
 	if path == "" || path == "." || pathpkg.IsAbs(path) || hasWindowsVolumePrefix(path) ||
 		cleanPath != path || strings.HasPrefix(cleanPath, "../") || cleanPath == ".." ||
-		path == ManifestFileName {
+		strings.EqualFold(path, ManifestFileName) {
 		return fmt.Errorf("invalid path in regeneration manifest: %q", path)
 	}
 
@@ -112,8 +138,8 @@ func hasWindowsVolumePrefix(path string) bool {
 }
 
 func encodeManifest(manifest Manifest) ([]byte, error) {
-	sort.Slice(manifest.Files, func(firstIndex, secondIndex int) bool {
-		return manifest.Files[firstIndex].Path < manifest.Files[secondIndex].Path
+	slices.SortFunc(manifest.Files, func(first, second ManifestFile) int {
+		return cmp.Compare(first.Path, second.Path)
 	})
 	manifest.Services = sortedServices(manifest.Services)
 

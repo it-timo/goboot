@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -81,7 +81,7 @@ var _ = Describe("CI template render-field contract", func() {
 
 		Expect(err).NotTo(HaveOccurred())
 
-		sort.Strings(violations)
+		slices.Sort(violations)
 		Expect(violations).To(BeEmpty(), "unexpected template render fields:\n%s", strings.Join(violations, "\n"))
 	})
 

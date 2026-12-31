@@ -9,6 +9,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+const projectLockOpenFlags = os.O_CREATE | os.O_RDWR
+
 func lockFileExclusive(file *os.File) (func() error, error) {
 	var overlapped windows.Overlapped
 	err := windows.LockFileEx(

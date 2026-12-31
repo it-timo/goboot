@@ -110,9 +110,13 @@ func TestMCPRejectsInvalidWorkspaceOptions(t *testing.T) {
 	ctx := t.Context()
 
 	check.Expect(runMCP(ctx, []string{"--help"})).To(gomega.Succeed())
-	check.Expect(runMCP(ctx, []string{"--invalid"})).To(gomega.MatchError(gomega.ContainSubstring("parse MCP flags")))
-	check.Expect(runMCP(ctx, []string{"unexpected"})).
+	invalidFlagErr := runMCP(ctx, []string{"--invalid"})
+	check.Expect(invalidFlagErr).To(gomega.MatchError(gomega.ContainSubstring("parse MCP flags")))
+	check.Expect(commandExitCode(invalidFlagErr)).To(gomega.Equal(exitUsage))
+	unexpectedArgErr := runMCP(ctx, []string{"unexpected"})
+	check.Expect(unexpectedArgErr).
 		To(gomega.MatchError(gomega.ContainSubstring("unexpected MCP arguments")))
+	check.Expect(commandExitCode(unexpectedArgErr)).To(gomega.Equal(exitUsage))
 	check.Expect(runMCP(ctx, []string{mcpWorkspaceArg, filepath.Join(t.TempDir(), "missing")})).
 		To(gomega.MatchError(gomega.ContainSubstring("inspect MCP workspace")))
 
