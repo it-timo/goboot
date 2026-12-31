@@ -252,11 +252,13 @@ var _ = Describe("Template helpers (rendering)", func() {
 		})
 	})
 
+	const templateValueKey = "Val"
+
 	Describe("shellQuote", func() {
 		DescribeTable("wraps values safely in POSIX single quotes",
 			func(input, expected string) {
 				result, err := gobootutils.ExecuteTemplateText("shellquote", "{{ shellQuote .Val }}", map[string]string{
-					"Val": input,
+					templateValueKey: input,
 				})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).To(Equal(expected))
@@ -271,7 +273,7 @@ var _ = Describe("Template helpers (rendering)", func() {
 		It("converts newlines to spaces and trims surrounding whitespace", func() {
 			input := "  first line\r\nsecond line\nthird line  "
 			result, err := gobootutils.ExecuteTemplateText("oneline", "{{ oneLine .Val }}", map[string]string{
-				"Val": input,
+				templateValueKey: input,
 			})
 
 			Expect(err).NotTo(HaveOccurred())

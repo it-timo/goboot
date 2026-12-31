@@ -4,16 +4,14 @@ import (
 	"testing"
 
 	"golang.org/x/mod/modfile"
-	"golang.org/x/mod/module"
 )
 
 func TestSetLocalReplacementPathHandlesNilSyntax(t *testing.T) {
 	t.Parallel()
 
-	replacement := &modfile.Replace{
-		Old: module.Version{Path: "example.com/old"},
-		New: module.Version{Path: "../old"},
-	}
+	replacement := &modfile.Replace{}
+	replacement.Old.Path = "example.com/old"
+	replacement.New.Path = "../old"
 
 	setLocalReplacementPath(replacement, "/abs/old")
 

@@ -57,6 +57,7 @@ func applyWithProjectLock(request Request) (Plan, error) {
 		return Plan{}, err
 	}
 
+	// #nosec G301 -- scaffold output parent uses goboot's standard DirPerm (0755).
 	err = os.MkdirAll(filepath.Dir(request.TargetProject), goboottypes.DirPerm)
 	if err != nil {
 		return Plan{}, fmt.Errorf("failed to create target parent: %w", err)

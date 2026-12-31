@@ -42,6 +42,7 @@ func copyStarterAssets(directory string) error {
 	for _, name := range []string{"configs", "schemas", "templates"} {
 		path := filepath.Join(directory, name)
 
+		// #nosec G301 -- scaffolded MCP workspace directories use goboot's standard DirPerm (0755).
 		if err := os.Mkdir(path, goboottypes.DirPerm); err != nil {
 			return cleanupStarterAssets(created, fmt.Errorf("create starter directory %q: %w", name, err))
 		}

@@ -137,7 +137,7 @@ func createUniqueTempFile(fsRoot *os.Root, path string, perm os.FileMode) (strin
 		}
 
 		if !errors.Is(err, os.ErrExist) {
-			return "", nil, err
+			return "", nil, fmt.Errorf("failed to open temp file %q: %w", tmpPath, err)
 		}
 	}
 

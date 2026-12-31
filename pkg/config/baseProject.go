@@ -24,21 +24,27 @@ func (d ProjectDocs) Contracts() bool { return d.CI != "" || d.Operations() }
 // Derive documentation after registration so YAML service order has no effect.
 func (cm *Manager) configureProjectDocs() {
 	cfg, _ := cm.GetRegistrar(goboottypes.ServiceNameBaseProject)
+
 	project, ok := cfg.(*BaseProjectConfig)
 	if !ok {
 		return
 	}
+
 	var docs ProjectDocs
+
 	if _, enabled := cm.GetService(goboottypes.ServiceNameBaseCI); enabled {
 		docs.CI = strings.ToLower(strings.TrimSpace(project.GitProvider))
 	}
+
 	_, docs.Release = cm.GetService(goboottypes.ServiceNameBaseRelease)
 	_, docs.Tests = cm.GetService(goboottypes.ServiceNameBaseTest)
+
 	cfg, _ = cm.GetService(goboottypes.ServiceNameBaseDocker)
 	if docker, ok := cfg.(*BaseDockerConfig); ok {
 		docs.Dockerfile = slices.Contains(docker.FileList, "dockerfile")
 		docs.Compose = slices.Contains(docker.FileList, "compose")
 	}
+
 	project.Docs = docs
 }
 

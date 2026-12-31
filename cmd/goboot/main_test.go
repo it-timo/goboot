@@ -39,6 +39,8 @@ func (w *failingWriter) Write(p []byte) (int, error) {
 const (
 	generatedProjectName = "Generated"
 	standardProfile      = "standard"
+	testBinaryName       = "goboot"
+	argHelp              = "--help"
 )
 
 func withFakeGo() func() {
@@ -602,7 +604,7 @@ replace example.com/shared => ../shared
 			outputWriter = originalWriter
 		}()
 
-		err = run([]string{argConfig, configFile, argValidate, argOutput, "json"})
+		err = run([]string{argConfig, configFile, argValidate, argOutput, string(outputJSON)})
 		Expect(err).NotTo(HaveOccurred())
 
 		var result successResult
@@ -635,7 +637,7 @@ replace example.com/shared => ../shared
 			outputWriter = originalWriter
 		}()
 
-		err := run([]string{"--help"})
+		err := run([]string{argHelp})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(buffer.String()).To(ContainSubstring("Usage of goboot:"))
 		Expect(buffer.String()).To(ContainSubstring("-validate"))
@@ -650,7 +652,7 @@ replace example.com/shared => ../shared
 			outputWriter = originalWriter
 		}()
 
-		err := run([]string{"--output", "json", "--help"})
+		err := run([]string{"--output", string(outputJSON), argHelp})
 		Expect(err).NotTo(HaveOccurred())
 
 		var payload successResult
@@ -734,7 +736,7 @@ replace example.com/shared => ../shared
 			outputWriter = buf
 			exitCalled := false
 			exitFunc = func(code int) { exitCalled = true }
-			os.Args = []string{"goboot", argConfig, configFile}
+			os.Args = []string{testBinaryName, argConfig, configFile}
 
 			main()
 
@@ -757,7 +759,7 @@ replace example.com/shared => ../shared
 
 				exitFunc = func(code int) { exitCode = code }
 
-				os.Args = append([]string{"goboot"}, args...)
+				os.Args = append([]string{testBinaryName}, args...)
 
 				main()
 
@@ -814,7 +816,7 @@ replace example.com/shared => ../shared
 				var exitCode int
 
 				exitFunc = func(code int) { exitCode = code }
-				os.Args = []string{"goboot", argConfig, configFile, argValidate, argOutput, "json"}
+				os.Args = []string{testBinaryName, argConfig, configFile, argValidate, argOutput, string(outputJSON)}
 
 				main()
 

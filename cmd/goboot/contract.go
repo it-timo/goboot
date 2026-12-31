@@ -202,7 +202,8 @@ func writeCommandError(err error) {
 func writeJSON(value any) error {
 	content, err := json.Marshal(value)
 	if err != nil {
-		fallbackErr := writeOutputLine(`{"status":"error","exitCode":1,"category":"internal","message":"failed to encode output"}`)
+		fallback := `{"status":"error","exitCode":1,"category":"internal","message":"failed to encode output"}`
+		fallbackErr := writeOutputLine(fallback)
 
 		return errors.Join(fmt.Errorf("failed to encode JSON output: %w", err), fallbackErr)
 	}

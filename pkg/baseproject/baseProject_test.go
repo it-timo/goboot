@@ -202,10 +202,12 @@ var _ = Describe("BaseProject Service", func() {
 		It("keeps custom guides without the optional marker", func() {
 			writeTemplate("OPERATIONS.md.tmpl", "Run {{.ProjectName}}")
 			writeTemplate("CONTRACTS.md.tmpl", "Public API")
+
 			cfg := buildConfig()
 			baseProj = baseproject.NewBaseProject(tempDir)
 			Expect(baseProj.SetConfig(cfg)).To(Succeed())
 			Expect(baseProj.Run()).To(Succeed())
+
 			for _, name := range []string{"OPERATIONS.md", "CONTRACTS.md"} {
 				Expect(filepath.Join(tempDir, cfg.ProjectName, name)).To(BeAnExistingFile())
 			}

@@ -44,22 +44,9 @@ func readManifest(projectPath string) (*Manifest, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(content))
 	decoder.KnownFields(true)
 
-	var manifest Manifest
-
-	err = decoder.Decode(&manifest)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("failed to decode regeneration manifest: %w", err)
-	}
-
-	if err == nil {
-		var extra any
-		if extraErr := decoder.Decode(&extra); !errors.Is(extraErr, io.EOF) {
-			if extraErr == nil {
-				return nil, errors.New("failed to decode regeneration manifest: unexpected trailing YAML document")
-			}
-
-			return nil, fmt.Errorf("failed to decode regeneration manifest: %w", extraErr)
-		}
+	manifest, err := decodeManifestDocument(decoder)
+	if err != nil {
+		return nil, err
 	}
 
 	for index := range manifest.Files {
@@ -72,6 +59,38 @@ func readManifest(projectPath string) (*Manifest, error) {
 	}
 
 	return &manifest, nil
+}
+
+func decodeManifestDocument(decoder *yaml.Decoder) (Manifest, error) {
+	var manifest Manifest
+
+	err := decoder.Decode(&manifest)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return Manifest{}, fmt.Errorf("failed to decode regeneration manifest: %w", err)
+	}
+
+	if err == nil {
+		if err = rejectTrailingYAMLDocument(decoder); err != nil {
+			return Manifest{}, err
+		}
+	}
+
+	return manifest, nil
+}
+
+func rejectTrailingYAMLDocument(decoder *yaml.Decoder) error {
+	var extra any
+
+	err := decoder.Decode(&extra)
+	if errors.Is(err, io.EOF) {
+		return nil
+	}
+
+	if err == nil {
+		return errors.New("failed to decode regeneration manifest: unexpected trailing YAML document")
+	}
+
+	return fmt.Errorf("failed to decode regeneration manifest: %w", err)
 }
 
 func validateManifest(manifest Manifest) error {

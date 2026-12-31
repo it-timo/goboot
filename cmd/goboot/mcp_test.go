@@ -73,7 +73,7 @@ func startMCPTestSession(t *testing.T, workspace string) *mcp.ClientSession {
 	t.Helper()
 
 	check := gomega.NewWithT(t)
-	executable := filepath.Join(t.TempDir(), "goboot")
+	executable := filepath.Join(t.TempDir(), testBinaryName)
 
 	if runtime.GOOS == "windows" {
 		executable += ".exe"
@@ -109,10 +109,11 @@ func TestMCPRejectsInvalidWorkspaceOptions(t *testing.T) {
 	check := gomega.NewWithT(t)
 	ctx := t.Context()
 
-	check.Expect(runMCP(ctx, []string{"--help"})).To(gomega.Succeed())
+	check.Expect(runMCP(ctx, []string{argHelp})).To(gomega.Succeed())
 	invalidFlagErr := runMCP(ctx, []string{"--invalid"})
 	check.Expect(invalidFlagErr).To(gomega.MatchError(gomega.ContainSubstring("parse MCP flags")))
 	check.Expect(commandExitCode(invalidFlagErr)).To(gomega.Equal(exitUsage))
+
 	unexpectedArgErr := runMCP(ctx, []string{"unexpected"})
 	check.Expect(unexpectedArgErr).
 		To(gomega.MatchError(gomega.ContainSubstring("unexpected MCP arguments")))

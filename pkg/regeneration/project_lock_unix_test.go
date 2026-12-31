@@ -15,66 +15,68 @@ import (
 func TestProjectLockRejectsSymlink(t *testing.T) {
 	t.Parallel()
 
-	t.Run("existing target", func(t *testing.T) {
-		t.Parallel()
+	t.Run("existing target", testProjectLockRejectsExistingSymlink)
+	t.Run("dangling target", testProjectLockRejectsDanglingSymlink)
+}
 
-		root := t.TempDir()
-		targetProject := filepath.Join(root, "project")
-		lockPath := filepath.Join(root, ".project.goboot.lock")
-		victimPath := filepath.Join(root, "victim.txt")
+func testProjectLockRejectsExistingSymlink(t *testing.T) {
+	t.Parallel()
 
-		if err := os.WriteFile(victimPath, []byte("preserve\n"), 0o600); err != nil {
-			t.Fatalf("write victim file: %v", err)
-		}
+	root := t.TempDir()
+	targetProject := filepath.Join(root, "project")
+	lockPath := filepath.Join(root, ".project.goboot.lock")
+	victimPath := filepath.Join(root, "victim.txt")
 
-		if err := os.Symlink(victimPath, lockPath); err != nil {
-			t.Fatalf("create lock symlink: %v", err)
-		}
+	if err := os.WriteFile(victimPath, []byte("preserve\n"), 0o600); err != nil {
+		t.Fatalf("write victim file: %v", err)
+	}
 
-		unlock, err := acquireProjectLock(targetProject)
-		if err == nil {
-			_ = unlock()
-			t.Fatal("expected acquireProjectLock to reject symlinked lock file")
-		}
+	if err := os.Symlink(victimPath, lockPath); err != nil {
+		t.Fatalf("create lock symlink: %v", err)
+	}
 
-		if !errors.Is(err, unix.ELOOP) {
-			t.Fatalf("acquireProjectLock error = %v, want ELOOP", err)
-		}
+	assertProjectLockELOOP(t, targetProject)
 
-		content, readErr := os.ReadFile(victimPath)
-		if readErr != nil {
-			t.Fatalf("read victim file: %v", readErr)
-		}
+	content, readErr := os.ReadFile(victimPath)
+	if readErr != nil {
+		t.Fatalf("read victim file: %v", readErr)
+	}
 
-		if string(content) != "preserve\n" {
-			t.Fatalf("victim file content = %q, want %q", content, "preserve\n")
-		}
-	})
+	if string(content) != "preserve\n" {
+		t.Fatalf("victim file content = %q, want %q", content, "preserve\n")
+	}
+}
 
-	t.Run("dangling target", func(t *testing.T) {
-		t.Parallel()
+func testProjectLockRejectsDanglingSymlink(t *testing.T) {
+	t.Parallel()
 
-		root := t.TempDir()
-		targetProject := filepath.Join(root, "project")
-		lockPath := filepath.Join(root, ".project.goboot.lock")
-		danglingTarget := filepath.Join(root, "must-not-exist.txt")
+	root := t.TempDir()
+	targetProject := filepath.Join(root, "project")
+	lockPath := filepath.Join(root, ".project.goboot.lock")
+	danglingTarget := filepath.Join(root, "must-not-exist.txt")
 
-		if err := os.Symlink(danglingTarget, lockPath); err != nil {
-			t.Fatalf("create dangling lock symlink: %v", err)
-		}
+	if err := os.Symlink(danglingTarget, lockPath); err != nil {
+		t.Fatalf("create dangling lock symlink: %v", err)
+	}
 
-		unlock, err := acquireProjectLock(targetProject)
-		if err == nil {
-			_ = unlock()
-			t.Fatal("expected acquireProjectLock to reject dangling symlinked lock file")
-		}
+	assertProjectLockELOOP(t, targetProject)
 
-		if !errors.Is(err, unix.ELOOP) {
-			t.Fatalf("acquireProjectLock error = %v, want ELOOP", err)
-		}
+	if _, statErr := os.Lstat(danglingTarget); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("dangling target stat err = %v, want ErrNotExist", statErr)
+	}
+}
 
-		if _, statErr := os.Lstat(danglingTarget); !errors.Is(statErr, os.ErrNotExist) {
-			t.Fatalf("dangling target stat err = %v, want ErrNotExist", statErr)
-		}
-	})
+func assertProjectLockELOOP(t *testing.T, targetProject string) {
+	t.Helper()
+
+	unlock, err := acquireProjectLock(targetProject)
+	if err == nil {
+		_ = unlock()
+
+		t.Fatal("expected acquireProjectLock to reject symlinked lock file")
+	}
+
+	if !errors.Is(err, unix.ELOOP) {
+		t.Fatalf("acquireProjectLock error = %v, want ELOOP", err)
+	}
 }

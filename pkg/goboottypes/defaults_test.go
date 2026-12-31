@@ -118,6 +118,7 @@ var _ = Describe("Types Package - Defaults and Constants", func() {
 
 				err := cmd.Run()
 				Expect(err).To(HaveOccurred())
+
 				var exitErr *exec.ExitError
 				Expect(err).To(BeAssignableToTypeOf(exitErr))
 				Expect(cmd.ProcessState.ExitCode()).To(Equal(7))

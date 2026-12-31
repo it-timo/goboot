@@ -152,6 +152,7 @@ func CreateRootDir(targetDir, name string) (*os.Root, error) {
 		return nil, err
 	}
 
+	// #nosec G301 -- scaffold output directory uses goboot's standard DirPerm (0755).
 	err = os.MkdirAll(cleanPath, goboottypes.DirPerm)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create root dir: %w", err)

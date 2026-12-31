@@ -87,22 +87,8 @@ func parseCLIOptions(args []string) (cliOptions, error) {
 	err := flagSet.Parse(args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			var usage bytes.Buffer
-
-			flagSet.SetOutput(&usage)
-			flagSet.Usage()
-
-			if format, formatErr := parseOutputFormat(opts.outputFormat); formatErr == nil && format == outputJSON {
-				if writeErr := writeSuccess(opts, successResult{
-					Operation: operationHelp,
-					Message:   strings.TrimRight(usage.String(), "\n"),
-				}); writeErr != nil {
-					return opts, writeErr
-				}
-			} else if _, writeErr := io.WriteString(outputWriter, usage.String()); writeErr != nil {
-				log.Error().Err(writeErr).Msg("failed to write to CLI output")
-
-				return opts, newOutputWriteError(operationHelp, fmt.Errorf("failed to write CLI output: %w", writeErr))
+			if helpErr := writeFlagHelp(flagSet, opts); helpErr != nil {
+				return opts, helpErr
 			}
 
 			return cliOptions{}, flag.ErrHelp
@@ -121,6 +107,28 @@ func parseCLIOptions(args []string) (cliOptions, error) {
 	}
 
 	return opts, nil
+}
+
+func writeFlagHelp(flagSet *flag.FlagSet, opts cliOptions) error {
+	var usage bytes.Buffer
+
+	flagSet.SetOutput(&usage)
+	flagSet.Usage()
+
+	if format, formatErr := parseOutputFormat(opts.outputFormat); formatErr == nil && format == outputJSON {
+		return writeSuccess(opts, successResult{
+			Operation: operationHelp,
+			Message:   strings.TrimRight(usage.String(), "\n"),
+		})
+	}
+
+	if _, writeErr := io.WriteString(outputWriter, usage.String()); writeErr != nil {
+		log.Error().Err(writeErr).Msg("failed to write to CLI output")
+
+		return newOutputWriteError(operationHelp, fmt.Errorf("failed to write CLI output: %w", writeErr))
+	}
+
+	return nil
 }
 
 func validateCLIOptions(opts cliOptions) error {

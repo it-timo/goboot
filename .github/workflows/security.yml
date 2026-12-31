@@ -48,8 +48,11 @@ jobs:
       - name: Check reachable vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Enforce dependency licenses
+        # github.com/segmentio/asm ships "MIT No Attribution" (MIT-0), which
+        # go-licenses/v2@v2.0.1 fails to detect; dependencies remain checked.
         run: >-
           go run github.com/google/go-licenses/v2@v2.0.1 check ./...
+          --ignore=github.com/segmentio/asm
           --allowed_licenses=Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,MIT
 
   sbom:

@@ -14,6 +14,12 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+const (
+	fileContractsMD  = "CONTRACTS.md"
+	fileOperationsMD = "OPERATIONS.md"
+	fileTestingMD    = "TESTING.md"
+)
+
 // repoRoot returns the repository root based on this test file location.
 func repoRoot(t GinkgoTInterface) string {
 	t.Helper()
@@ -223,10 +229,10 @@ var _ = Describe("End-to-end goboot runs", func() {
 
 		Expect(run([]string{argConfig, gobootCfg})).To(Succeed())
 
-		assertFilesExist(projectRoot, []string{"INVARIANTS.md", "CONTRACTS.md", "OPERATIONS.md", "TESTING.md"})
-		Expect(readFile(filepath.Join(projectRoot, "TESTING.md"))).To(ContainSubstring("Ginkgo"))
-		Expect(readFile(filepath.Join(projectRoot, "OPERATIONS.md"))).To(ContainSubstring("docker build -t e2eginkgo:local"))
-		Expect(readFile(filepath.Join(projectRoot, "README.md"))).To(ContainSubstring("(CONTRACTS.md)"))
+		assertFilesExist(projectRoot, []string{"INVARIANTS.md", fileContractsMD, fileOperationsMD, fileTestingMD})
+		Expect(readFile(filepath.Join(projectRoot, fileTestingMD))).To(ContainSubstring("Ginkgo"))
+		Expect(readFile(filepath.Join(projectRoot, fileOperationsMD))).To(ContainSubstring("docker build -t e2eginkgo:local"))
+		Expect(readFile(filepath.Join(projectRoot, "README.md"))).To(ContainSubstring("(" + fileContractsMD + ")"))
 		Expect(projectRoot).To(BeADirectory())
 		Expect(filepath.Join(projectRoot, fileGolangCI)).To(BeAnExistingFile())
 		Expect(filepath.Join(projectRoot, ".yamllint.yml")).To(BeAnExistingFile())
@@ -420,7 +426,7 @@ var _ = Describe("End-to-end goboot runs", func() {
 		Expect(filepath.Join(projectRoot, "SUPPLY_CHAIN.md")).To(BeAnExistingFile())
 		Expect(filepath.Join(projectRoot, ".gitlab", "issue_templates", "Bug.md")).To(BeAnExistingFile())
 
-		Expect(readFile(filepath.Join(projectRoot, "TESTING.md"))).To(ContainSubstring("standard library"))
+		Expect(readFile(filepath.Join(projectRoot, fileTestingMD))).To(ContainSubstring("standard library"))
 		// go style skips ginkgo suite generation.
 		_, err = os.Stat(filepath.Join(projectRoot, "pkg", "e2egostyle", "e2egostyle_suite_test.go"))
 		Expect(errors.Is(err, os.ErrNotExist)).To(BeTrue())
@@ -456,6 +462,7 @@ var _ = Describe("End-to-end goboot runs", func() {
 		dir := GinkgoT().TempDir()
 		project := filepath.Join(dir, "DocsExample")
 		cfg := filepath.Join(dir, "goboot.yml")
+
 		for _, id := range []string{"base_project", "base_ci", "base_test", "base_release"} {
 			fields := parseYAMLFile(filepath.Join(root, "configs", id+".yml"))
 			fields["sourcePath"] = filepath.Join(root, "templates", strings.TrimPrefix(id, "base_")+"_base")
@@ -463,7 +470,8 @@ var _ = Describe("End-to-end goboot runs", func() {
 			Expect(err).NotTo(HaveOccurred())
 			writeConfig(filepath.Join(dir, id+".yml"), string(data))
 		}
-		generate := func(ci, tests, release bool) error {
+
+		generate := func(withCI, tests, release bool) error {
 			writeConfig(cfg, fmt.Sprintf(`projectName: DocsExample
 repoUrl: https://example.com/docs
 gitProvider: github
@@ -474,25 +482,26 @@ services:
   - {id: base_project, enabled: true, confPath: %q}
   - {id: base_test, enabled: %t, confPath: %q}
   - {id: base_release, enabled: %t, confPath: %q}`, dir,
-				ci, filepath.Join(dir, "base_ci.yml"),
+				withCI, filepath.Join(dir, "base_ci.yml"),
 				filepath.Join(dir, "base_project.yml"),
 				tests, filepath.Join(dir, "base_test.yml"),
 				release, filepath.Join(dir, "base_release.yml")))
+
 			return run([]string{argConfig, cfg, "--skip-go-mod-tidy"})
 		}
 		Expect(generate(true, true, false)).To(Succeed())
-		Expect(readFile(filepath.Join(project, "TESTING.md"))).To(ContainSubstring("standard library"))
-		Expect(readFile(filepath.Join(project, "CONTRACTS.md"))).To(ContainSubstring(".github/workflows/"))
-		assertFilesNotExist(project, []string{"OPERATIONS.md"})
+		Expect(readFile(filepath.Join(project, fileTestingMD))).To(ContainSubstring("standard library"))
+		Expect(readFile(filepath.Join(project, fileContractsMD))).To(ContainSubstring(".github/workflows/"))
+		assertFilesNotExist(project, []string{fileOperationsMD})
 		Expect(generate(false, false, true)).To(Succeed())
-		assertFilesNotExist(project, []string{"TESTING.md"})
-		guide := filepath.Join(project, "OPERATIONS.md")
+		assertFilesNotExist(project, []string{fileTestingMD})
+		guide := filepath.Join(project, fileOperationsMD)
 		Expect(readFile(guide)).To(ContainSubstring("RELEASE.md"))
-		Expect(readFile(filepath.Join(project, ".goboot-manifest.yml"))).To(ContainSubstring("OPERATIONS.md"))
+		Expect(readFile(filepath.Join(project, ".goboot-manifest.yml"))).To(ContainSubstring(fileOperationsMD))
 		writeConfig(guide, "Local recovery steps")
 		Expect(generate(false, false, false)).To(HaveOccurred())
 		Expect(readFile(guide)).To(Equal("Local recovery steps\n"))
-		assertFilesExist(project, []string{"CONTRACTS.md", "INVARIANTS.md"})
+		assertFilesExist(project, []string{fileContractsMD, "INVARIANTS.md"})
 	})
 
 	It("generates deterministic output for base_project-only scaffolding", func() {
@@ -526,7 +535,7 @@ services:
 
 		Expect(run([]string{argConfig, gobootCfg})).To(Succeed())
 		Expect(generatedFilePaths(projectRoot)).To(Equal(goldenFilePaths(root, "base_project.paths")))
-		assertFilesNotExist(projectRoot, []string{"CONTRACTS.md", "OPERATIONS.md", "TESTING.md"})
+		assertFilesNotExist(projectRoot, []string{fileContractsMD, fileOperationsMD, fileTestingMD})
 		Expect(readFile(filepath.Join(projectRoot, "INVARIANTS.md"))).To(ContainSubstring("proj"))
 		Expect(readFile(filepath.Join(projectRoot, "README.md"))).NotTo(ContainSubstring("(TESTING.md)"))
 
