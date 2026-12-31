@@ -90,15 +90,11 @@ var _ = Describe("Utils Package", func() {
 			var workers sync.WaitGroup
 
 			for range workerCount {
-				workers.Add(1)
-
-				go func() {
-					defer workers.Done()
-
+				workers.Go(func() {
 					<-start
 
 					errs <- gobootutils.EnsureDir("shared/.github", root, goboottypes.DirPerm)
-				}()
+				})
 			}
 
 			close(start)
@@ -147,6 +143,8 @@ var _ = Describe("Utils Package", func() {
 				Entry("absolute parent at start", ".."),
 				Entry("parent in middle of path", "a/../../../escape"),
 				Entry("hidden parent reference", "a/b/../../../escape"),
+				Entry("absolute unix path", "/abs/sub"),
+				Entry("leading backslash path", `\abs\sub`),
 			)
 		})
 	})
@@ -186,6 +184,21 @@ var _ = Describe("Utils Package", func() {
 				err := gobootutils.EnforceTemplateSourceLimits(sourceDir, 10, 32)
 				Expect(err).To(HaveOccurred())
 				Expect(err.Error()).To(ContainSubstring("exceeds byte limit"))
+			})
+		})
+
+		Context("when template source contains a symlink", func() {
+			It("returns an error", func() {
+				sourceDir := filepath.Join(tempDir, "templates-symlink")
+				Expect(os.MkdirAll(sourceDir, 0o755)).To(Succeed())
+
+				target := filepath.Join(tempDir, "outside.txt")
+				Expect(os.WriteFile(target, []byte("secret"), 0o644)).To(Succeed())
+				Expect(os.Symlink(target, filepath.Join(sourceDir, "link.tmpl"))).To(Succeed())
+
+				err := gobootutils.EnforceTemplateSourceLimits(sourceDir, 10, 1024)
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("symlink"))
 			})
 		})
 	})

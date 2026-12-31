@@ -113,6 +113,14 @@ func (b *BaseGovernance) fileSpecs() []fileSpec {
 		{source: "SECURITY.md", target: "SECURITY.md"},
 	}
 
+	if b.cfg.ConductContact != "" {
+		files = append(files, fileSpec{source: "CODE_OF_CONDUCT.md", target: "CODE_OF_CONDUCT.md"})
+	}
+
+	if b.cfg.Accessibility != nil {
+		files = append(files, fileSpec{source: "ACCESSIBILITY.md", target: "ACCESSIBILITY.md"})
+	}
+
 	if b.cfg.GitProvider == goboottypes.GitProviderGitHub {
 		return append(files, b.githubFiles()...)
 	}

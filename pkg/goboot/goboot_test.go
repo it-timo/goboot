@@ -280,23 +280,47 @@ var _ = Describe("GoBoot Core Orchestration", func() {
 				Expect(output).To(ContainSubstring("modtidy"))
 			})
 
-			It("propagates go command failures", func() {
-				targetDir := filepath.Join(tempDir, "tidy-fail")
-				Expect(os.MkdirAll(targetDir, 0o755)).To(Succeed())
-
-				cfg.ProjectName = "tidyproj"
-				projectRoot := filepath.Join(targetDir, cfg.ProjectName)
+			It("rejects malformed module files before running tidy", func() {
+				cfg.ProjectName = "invalidmod"
+				projectRoot := filepath.Join(tempDir, cfg.ProjectName)
 				Expect(os.MkdirAll(projectRoot, 0o755)).To(Succeed())
-				writeGoMod(projectRoot)
+				Expect(os.WriteFile(filepath.Join(projectRoot, "go.mod"), []byte("invalid directive\n"), 0o644)).
+					To(Succeed())
 
-				writeFakeGo("#!/usr/bin/env bash\nexit 1\n")
+				marker := filepath.Join(tempDir, "go-invoked")
+				writeFakeGo("#!/usr/bin/env bash\ntouch \"" + marker + "\"\n")
 
-				cfg.TargetPath = targetDir
-				goBoot = goboot.NewGoBoot(cfg)
+				err := goboot.NewGoBoot(cfg).RunGoModTidy(true)
+				Expect(err).To(MatchError(ContainSubstring("failed to parse go.mod")))
+				Expect(marker).NotTo(BeAnExistingFile())
+			})
 
-				err := goBoot.RunGoModTidy(true)
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("failed to run go mod tidy"))
+			It("restores relative replacements when staged tidy fails", func() {
+				cfg.ProjectName = "tidyproj"
+				projectRoot := filepath.Join(tempDir, cfg.ProjectName)
+				Expect(os.MkdirAll(projectRoot, 0o755)).To(Succeed())
+
+				goMod := filepath.Join(projectRoot, "go.mod")
+				module := "module example.com/tidyproj\n\nreplace (\n" +
+					"\texample.com/shared v1.2.3 => ../shared\n\t" +
+					"example.com/inside => ./inside\n)\n"
+				Expect(os.WriteFile(goMod, []byte(module), 0o644)).To(Succeed())
+
+				stagedModule := filepath.Join(tempDir, "tidy-input.mod")
+				writeFakeGo("#!/usr/bin/env bash\ncp go.mod \"" + stagedModule + "\"\nexit 1\n")
+
+				target := filepath.Join(tempDir, "target with spaces")
+				err := goboot.NewGoBoot(cfg).RunGoModTidyWithTarget(true, filepath.Join(target, cfg.ProjectName))
+				Expect(err).To(MatchError(ContainSubstring("failed to run go mod tidy")))
+
+				staged, err := os.ReadFile(stagedModule)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(string(staged)).To(ContainSubstring(filepath.ToSlash(filepath.Join(target, "shared"))))
+				Expect(string(staged)).To(ContainSubstring("=> ./inside"))
+
+				restored, err := os.ReadFile(goMod)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(string(restored)).To(Equal(module))
 			})
 		})
 	})

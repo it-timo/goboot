@@ -44,14 +44,14 @@ func BenchmarkRegularServiceExecution(benchmark *testing.B) {
 			}
 
 			benchmark.ReportAllocs()
-			benchmark.ReportMetric(serviceCount, "services/op")
-			benchmark.ResetTimer()
 
 			for benchmark.Loop() {
 				if err := manager.runRegularServices(); err != nil {
 					benchmark.Fatal(err)
 				}
 			}
+
+			benchmark.ReportMetric(serviceCount, "services/op")
 		})
 	}
 }

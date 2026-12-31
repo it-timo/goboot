@@ -4,6 +4,7 @@
 .goboot-manifest.yml
 .nvmrc
 .version
+INVARIANTS.md
 LICENSE
 NOTICE
 PROFILE.md

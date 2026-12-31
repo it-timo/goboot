@@ -22,6 +22,10 @@ type BaseGovernanceConfig struct {
 	Maintainers []string `yaml:"maintainers"`
 	// DefaultBranch is the contribution target branch.
 	DefaultBranch string `yaml:"defaultBranch"`
+	// ConductContact enables a code of conduct and names its private reporting channel.
+	ConductContact string `yaml:"conductContact,omitempty"`
+	// Accessibility enables an accessibility statement with project-specific details.
+	Accessibility *AccessibilityConfig `yaml:"accessibility,omitempty"`
 	// ProjectName is the generated project identifier.
 	ProjectName string `yaml:"-"`
 	// ProjectURL is the generated repository URL.
@@ -30,6 +34,16 @@ type BaseGovernanceConfig struct {
 	GitProvider string `yaml:"-"`
 	// Profile selects the governance baseline.
 	Profile string `yaml:"-"`
+}
+
+// AccessibilityConfig describes the generated project's accessibility statement.
+type AccessibilityConfig struct {
+	// Contact names the channel where people can report barriers.
+	Contact string `yaml:"contact"`
+	// SupportedEnvironments lists environments the project has evaluated or supports.
+	SupportedEnvironments []string `yaml:"supportedEnvironments,omitempty"`
+	// KnownLimitations lists barriers and available workarounds.
+	KnownLimitations []string `yaml:"knownLimitations,omitempty"`
 }
 
 func newBaseGovernanceConfig(projectName string) *BaseGovernanceConfig {
@@ -76,7 +90,33 @@ func (bg *BaseGovernanceConfig) Validate() error {
 		return err
 	}
 
+	if strings.ContainsAny(bg.ConductContact, "\r\n") {
+		return errors.New("invalid config: conductContact must be a single line")
+	}
+
+	bg.ConductContact = strings.TrimSpace(bg.ConductContact)
+
+	err = bg.validateAccessibility()
+	if err != nil {
+		return err
+	}
+
 	return bg.validateMaintainers()
+}
+
+func (bg *BaseGovernanceConfig) validateAccessibility() error {
+	if bg.Accessibility == nil {
+		return nil
+	}
+
+	contact := bg.Accessibility.Contact
+	if strings.TrimSpace(contact) == "" || strings.ContainsAny(contact, "\r\n") {
+		return errors.New("invalid config: accessibility.contact must be a nonempty single line")
+	}
+
+	bg.Accessibility.Contact = strings.TrimSpace(contact)
+
+	return nil
 }
 
 func (bg *BaseGovernanceConfig) validateRequiredFields() error {

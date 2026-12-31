@@ -25,8 +25,6 @@ func BenchmarkGoBootConfigParsing(benchmark *testing.B) {
 	}
 
 	benchmark.ReportAllocs()
-	benchmark.ReportMetric(serviceCount, "services/config")
-	benchmark.ResetTimer()
 
 	for benchmark.Loop() {
 		rootConfig := config.NewGoBoot(configPath)
@@ -34,4 +32,6 @@ func BenchmarkGoBootConfigParsing(benchmark *testing.B) {
 			benchmark.Fatal(err)
 		}
 	}
+
+	benchmark.ReportMetric(serviceCount, "services/config")
 }

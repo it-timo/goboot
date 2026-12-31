@@ -2,6 +2,9 @@ package goboottypes_test
 
 import (
 	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -30,7 +33,7 @@ var _ = Describe("Types Package - Defaults and Constants", func() {
 
 		Context("when inspecting specific default commands", func() {
 			It("matches full golangci-lint command", func() {
-				Expect(goboottypes.DefaultGoLintCmd).To(ContainSubstring("golangci/golangci-lint:v2.15.0"))
+				Expect(goboottypes.DefaultGoLintCmd).To(ContainSubstring("golangci/golangci-lint:v2.16.0"))
 				Expect(goboottypes.DefaultGoLintCmd).To(ContainSubstring("golangci-lint run ./..."))
 			})
 
@@ -60,7 +63,7 @@ var _ = Describe("Types Package - Defaults and Constants", func() {
 			})
 
 			It("pins editorconfig-checker docker image, mount, and pattern", func() {
-				Expect(goboottypes.DefaultEditorLintCmd).To(ContainSubstring("mstruebing/editorconfig-checker:4.0.2"))
+				Expect(goboottypes.DefaultEditorLintCmd).To(ContainSubstring("mstruebing/editorconfig-checker:4.1.0"))
 				Expect(goboottypes.DefaultEditorLintCmd).To(ContainSubstring("-exclude '(\\.git|\\.idea|\\.vscode)'"))
 			})
 		})
@@ -92,6 +95,34 @@ var _ = Describe("Types Package - Defaults and Constants", func() {
 		Context("when inspecting specific default commands", func() {
 			It("matches full golangci-lint command", func() {
 				Expect(goboottypes.DefaultGoTestCMD).To(ContainSubstring("go test -race -timeout=5m"))
+			})
+
+			It("removes coverage.txt under set -e when go tool cover fails", func() {
+				if runtime.GOOS == "windows" {
+					Skip("bash shell test runs on Unix")
+				}
+
+				dir := GinkgoT().TempDir()
+				fakeGo := filepath.Join(dir, "go")
+				script := "#!/usr/bin/env bash\n" +
+					"if [[ \"$1\" == \"test\" ]]; then\n" +
+					"  echo 'mode: set' > coverage.txt\n" +
+					"  exit 0\n" +
+					"fi\n" +
+					"exit 7\n"
+				Expect(os.WriteFile(fakeGo, []byte(script), 0o755)).To(Succeed())
+
+				cmd := exec.CommandContext(GinkgoT().Context(), "bash", "-e", "-c", goboottypes.DefaultGoTestCMD)
+				cmd.Dir = dir
+				cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+				err := cmd.Run()
+				Expect(err).To(HaveOccurred())
+
+				var exitErr *exec.ExitError
+				Expect(err).To(BeAssignableToTypeOf(exitErr))
+				Expect(cmd.ProcessState.ExitCode()).To(Equal(7))
+				Expect(filepath.Join(dir, "coverage.txt")).NotTo(BeAnExistingFile())
 			})
 		})
 	})

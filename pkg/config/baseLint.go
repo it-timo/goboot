@@ -3,11 +3,14 @@ package config
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/it-timo/goboot/pkg/goboottypes"
 	"github.com/rs/zerolog/log"
 )
+
+var allowedPackagePattern = regexp.MustCompile(`^(?:\$[A-Za-z][A-Za-z0-9_]*|[A-Za-z0-9][A-Za-z0-9._/*-]*\$?)\z`)
 
 // BaseLintConfig configures lint template rendering and lint command defaults.
 type BaseLintConfig struct {
@@ -108,6 +111,11 @@ func (bl *BaseLintConfig) Validate() error {
 		return err
 	}
 
+	err = bl.validateAllowedPackages()
+	if err != nil {
+		return err
+	}
+
 	bl.fillNeededInfos()
 	bl.fillProfileSettings()
 
@@ -143,6 +151,37 @@ func (bl *BaseLintConfig) validateLinters() error {
 	}
 
 	return nil
+}
+
+func (bl *BaseLintConfig) validateAllowedPackages() error {
+	for index, pkg := range bl.AllowedPackages {
+		if hasControlOrNewline(pkg) {
+			return fmt.Errorf("invalid config: allowedPackage %q is not supported", pkg)
+		}
+
+		trimmed := strings.TrimSpace(pkg)
+		if trimmed == "" {
+			return errors.New("invalid config: allowedPackages contains empty string")
+		}
+
+		if !allowedPackagePattern.MatchString(trimmed) {
+			return fmt.Errorf("invalid config: allowedPackage %q is not supported", pkg)
+		}
+
+		bl.AllowedPackages[index] = trimmed
+	}
+
+	return nil
+}
+
+func hasControlOrNewline(value string) bool {
+	for _, r := range value {
+		if r < 0x20 || r == 0x7f {
+			return true
+		}
+	}
+
+	return false
 }
 
 // fillNeededInfos assigns default lint commands for enabled linters.

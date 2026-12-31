@@ -69,7 +69,7 @@ Minimal `base_docker.yml`:
 
 ```yaml
 sourcePath: "./templates/docker_base"
-goVersion: "1.27.4"
+goVersion: "1.27.5"
 runtimeImage: "gcr.io/distroless/static-debian12:nonroot"
 fileList:
   - dockerfile

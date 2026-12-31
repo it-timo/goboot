@@ -192,7 +192,7 @@ var _ = Describe("serviceManager internals", func() {
 		Expect(cfgMgr.Register(&mockServiceConfig{id: "scripted"})).To(Succeed())
 
 		svc := &recordingScriptService{
-			recordingService: recordingService{id: "scripted"},
+			id: "scripted",
 		}
 		Expect(testManager.register(svc)).To(Succeed())
 

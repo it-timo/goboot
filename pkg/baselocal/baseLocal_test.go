@@ -3,6 +3,7 @@ package baselocal_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -98,6 +99,30 @@ var _ = Describe("BaseLocal Service", func() {
 				validConfig.SourcePath = tempDir
 				err := baseLocal.SetConfig(validConfig)
 				Expect(err).To(HaveOccurred())
+			})
+
+			It("rejects symlinked local templates via template source guardrails", func() {
+				if runtime.GOOS == "windows" {
+					Skip("symlinks may require elevated privileges on Windows")
+				}
+
+				Expect(os.CopyFS(sourceDir, os.DirFS(filepath.Join("..", "..", "templates", "local_base")))).To(Succeed())
+
+				markerDir := GinkgoT().TempDir()
+				markerFile := filepath.Join(markerDir, "Makefile.tmpl")
+				Expect(os.WriteFile(markerFile, []byte("SYMLINK_MARKER_LOCAL\n"), 0o600)).To(Succeed())
+
+				tmplPath := filepath.Join(sourceDir, "Makefile"+goboottypes.TemplateSuffix)
+				Expect(os.Remove(tmplPath)).To(Succeed())
+				Expect(os.Symlink(markerFile, tmplPath)).To(Succeed())
+
+				validConfig.SourcePath = sourceDir
+				err := baseLocal.SetConfig(validConfig)
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("unsupported symlink"))
+
+				targetFile := filepath.Join(tempDir, validConfig.ProjectName, "Makefile")
+				Expect(targetFile).NotTo(BeAnExistingFile())
 			})
 		})
 	})

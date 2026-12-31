@@ -75,6 +75,7 @@ docker_smoke: docker_build
 #  ----------------------------------------
 clean:
 	@echo "Cleaning artifacts..."
+	rm -rf bin dist coverage.txt "$(PROFILE_DIR)"
 
 #  ----------------------------------------
 #  Run project tests

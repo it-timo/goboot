@@ -5,6 +5,7 @@ Use this folder as the main documentation hub after `README.md`.
 ## Getting Started
 
 - [`quickstart.md`](./quickstart.md): first run from config to generated output.
+- [`mcp.md`](./mcp.md): run goboot as a local Model Context Protocol server.
 - [`examples.md`](./examples.md): concrete input config to output scenarios.
 - [`containerization.md`](./containerization.md): Dockerfile, compose, and container CI behavior.
 - [`releasing.md`](./releasing.md): tag-driven binary release automation.
@@ -19,12 +20,15 @@ Use this folder as the main documentation hub after `README.md`.
 - [`cli-config-contract.md`](./cli-config-contract.md): stable CLI, JSON output,
   exit codes, schemas, compatibility, and migrations.
 - [`release-candidate.md`](./release-candidate.md): golden output, dogfooding,
-  installation, upgrade, signed assets, and v1 candidate acceptance.
+  installation, upgrade, signed assets, and release acceptance.
 - [`threat-model.md`](./threat-model.md): trust boundaries, threats, controls,
   residual risks, and security invariants.
 
 ## Architecture and Policies
 
+- [INVARIANTS.md](./INVARIANTS.md) defines observable guarantees and verification requirements.
+- [CONTRACTS.md](./CONTRACTS.md) maps public boundaries to their sources and implementations.
+- [OPERATIONS.md](./OPERATIONS.md) covers prerequisites, conflicts, interruption and upgrade recovery.
 - [`ci.md`](./ci.md): CI policy model and provider behavior.
 - [`ci-step1-contract.md`](./ci-step1-contract.md): CI step-1 contract details.
 - [`adr/`](./adr): architecture decision records.

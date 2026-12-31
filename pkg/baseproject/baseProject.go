@@ -4,6 +4,7 @@ Package baseproject implements the base_project service.
 package baseproject
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -183,6 +184,10 @@ func (b *BaseProject) renderPath(relTemplatePath string, dirEntry fs.DirEntry) e
 		return fmt.Errorf("failed to read template file %q: %w", fullTemplatePath, err)
 	}
 
+	if !b.includeGuide(relTemplatePath, content) {
+		return nil
+	}
+
 	// Ensure destination directory exists.
 	err = gobootutils.EnsureDir(filepath.Dir(renderedPath), b.root, goboottypes.DirPerm)
 	if err != nil {
@@ -196,6 +201,23 @@ func (b *BaseProject) renderPath(relTemplatePath string, dirEntry fs.DirEntry) e
 	}
 
 	return nil
+}
+
+// includeGuide keeps same-named custom templates unconditional unless they
+// explicitly opt into service selection with the bundled template marker.
+func (b *BaseProject) includeGuide(name string, content []byte) bool {
+	if !bytes.HasPrefix(content, []byte("{{/* goboot:optional */ -}}")) {
+		return true
+	}
+
+	switch name {
+	case "CONTRACTS.md.tmpl":
+		return b.cfg.Docs.Contracts()
+	case "OPERATIONS.md.tmpl":
+		return b.cfg.Docs.Operations()
+	default:
+		return true
+	}
 }
 
 // renderContent renders non-directory file content in b.root with BaseProject config.

@@ -2,7 +2,29 @@
 
 This guide is for first-time users who want to run `goboot` and inspect generated output.
 
-## 1. Pick a target directory
+## Generate from a release bundle
+
+Starting with v1.0, release archives include the matching `configs/`, `templates/`, and
+`schemas/` directories. Extract the archive for your platform and open a terminal in the
+extracted directory. Keep those directories together with the executable.
+
+```bash
+./goboot --config ./configs/goboot.yml --validate
+./goboot --config ./configs/goboot.yml --skip-go-mod-tidy
+```
+
+On Windows, run `.\goboot.exe` and pass the same flags. The example writes
+`outputs/IntroProject` under the extracted directory. The generation command
+above runs offline. Run `go mod tidy` in the generated project when dependencies
+are available.
+
+Edit `targetPath`, `projectName`, and `repoUrl` in `configs/goboot.yml` to
+start your own project. Service configs can still point `sourcePath` at a
+custom template directory.
+
+## Generate from a source checkout
+
+### 1. Pick a target directory
 
 Example:
 
@@ -10,7 +32,7 @@ Example:
 mkdir -p /tmp/goboot-demo
 ```
 
-## 2. Use the provided configs as a baseline
+### 2. Use the provided configs as a baseline
 
 Start from:
 
@@ -36,7 +58,7 @@ Set in `configs/goboot.yml`:
 - `parallelism: 4` for bounded concurrent service generation, or `1` for serial execution
 - `regenerationPolicy: "managed"` to protect existing user-modified files
 
-## 3. Run goboot
+### 3. Run goboot
 
 ```bash
 go run ./cmd/goboot --config ./configs/goboot.yml
@@ -54,7 +76,7 @@ For CI or editor automation, request one JSON object on stdout:
 go run ./cmd/goboot --config ./configs/goboot.yml --validate --output json
 ```
 
-## 4. Check expected output
+### 4. Check expected output
 
 If `projectName` is `IntroProject` and `targetPath` is `/tmp/goboot-demo`, expect:
 
@@ -90,7 +112,7 @@ GitLab receives the portable vulnerability, license, and SBOM controls.
 first, and aggregate CI/local rendering remains last. Omit it to retain serial
 execution.
 
-## 5. Iterate safely
+### 5. Iterate safely
 
 Preview changes before regenerating:
 
@@ -112,8 +134,3 @@ Suggested loop:
 Commit `.goboot-manifest.yml`; it records which exact file versions goboot may
 safely update on the next managed run. See [`regeneration.md`](./regeneration.md)
 before using the destructive `replace` policy.
-
-## Notes
-
-- `goboot` is pre-1.0 and intentionally explicit.
-- The goal is deterministic scaffolding, not one-click hidden behavior.

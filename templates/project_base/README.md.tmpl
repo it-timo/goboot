@@ -32,6 +32,19 @@ For a full breakdown, see [`PROJECT_STRUCTURE.md`](./PROJECT_STRUCTURE.md) and [
 
 ---
 
+## Engineering guide
+
+- [Behavioral invariants](INVARIANTS.md)
+{{- if .Docs.Tests }}
+- [Regression tests](TESTING.md)
+{{- end }}
+{{- if .Docs.Contracts }}
+- [Integration contracts](CONTRACTS.md)
+{{- end }}
+{{- if .Docs.Operations }}
+- [Operation and recovery](OPERATIONS.md)
+{{- end }}
+
 ## 🚀 Usage
 
 This project follows a simple lifecycle:

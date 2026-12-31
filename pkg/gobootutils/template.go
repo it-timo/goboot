@@ -2,6 +2,9 @@ package gobootutils
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -79,9 +82,7 @@ func writeRootFileAtomic(fsRoot *os.Root, path string, content string) error {
 		return fmt.Errorf("failed to stat rendered target: %w", err)
 	}
 
-	tmpPath := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".goboot-tmp")
-
-	outFile, err := fsRoot.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, fileInfo.Mode().Perm())
+	tmpPath, outFile, err := createUniqueTempFile(fsRoot, path, fileInfo.Mode().Perm())
 	if err != nil {
 		return fmt.Errorf("failed creation in root: %w", err)
 	}
@@ -111,6 +112,38 @@ func writeRootFileAtomic(fsRoot *os.Root, path string, content string) error {
 	return nil
 }
 
+// createUniqueTempFile creates a uniquely named temp file beside path in fsRoot.
+func createUniqueTempFile(fsRoot *os.Root, path string, perm os.FileMode) (string, *os.File, error) {
+	const (
+		randomByteLen = 8
+		maxAttempts   = 16
+	)
+
+	dir := filepath.Dir(path)
+	base := filepath.Base(path)
+
+	var raw [randomByteLen]byte
+
+	for range maxAttempts {
+		if _, err := rand.Read(raw[:]); err != nil {
+			return "", nil, fmt.Errorf("failed to generate temp suffix: %w", err)
+		}
+
+		tmpPath := filepath.Join(dir, "."+base+".goboot-tmp-"+hex.EncodeToString(raw[:]))
+
+		outFile, err := fsRoot.OpenFile(tmpPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
+		if err == nil {
+			return tmpPath, outFile, nil
+		}
+
+		if !errors.Is(err, os.ErrExist) {
+			return "", nil, fmt.Errorf("failed to open temp file %q: %w", tmpPath, err)
+		}
+	}
+
+	return "", nil, fmt.Errorf("failed to create unique temp file for %q after %d attempts", path, maxAttempts)
+}
+
 // ExecuteTemplateText parses and executes a template from raw text.
 func ExecuteTemplateText(name, text string, data any) (string, error) {
 	tmpl, err := template.New(name).Funcs(templateFuncs()).Parse(text)
@@ -131,10 +164,16 @@ func ExecuteTemplateText(name, text string, data any) (string, error) {
 // templateFuncs returns deterministic helpers shared by template rendering.
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
-		"indent":  indent,
-		"oneLine": oneLine,
-		"replace": strings.ReplaceAll,
+		"indent":     indent,
+		"oneLine":    oneLine,
+		"replace":    strings.ReplaceAll,
+		"shellQuote": shellQuote,
 	}
+}
+
+// shellQuote wraps value in POSIX single quotes, escaping embedded single quotes.
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 // indent prefixes each non-empty line with spaces after normalizing CRLF to LF.
@@ -147,7 +186,7 @@ func indent(spaces int, curLine string) string {
 	curLine = strings.ReplaceAll(curLine, "\r\n", "\n")
 	lines := strings.Split(curLine, "\n")
 
-	for index := 0; index < len(lines); index++ {
+	for index := range lines {
 		if lines[index] == "" {
 			continue
 		}

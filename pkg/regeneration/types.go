@@ -6,7 +6,7 @@ package regeneration
 import (
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -167,14 +167,14 @@ func (conflict ConflictError) Error() string {
 
 // IsConflict reports whether err represents regeneration conflicts.
 func IsConflict(err error) bool {
-	var conflict ConflictError
+	_, ok := errors.AsType[ConflictError](err)
 
-	return errors.As(err, &conflict)
+	return ok
 }
 
 func sortedServices(services []string) []string {
-	sorted := append([]string(nil), services...)
-	sort.Strings(sorted)
+	sorted := slices.Clone(services)
+	slices.Sort(sorted)
 
 	return sorted
 }

@@ -14,19 +14,20 @@ variables:
   # --------------------------------------------------------------------------
   # Go Runtime Images
   # --------------------------------------------------------------------------
-  GO_1_27_DIGEST: "sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5"
+  # SHA256 of golang:1.27.5
+  GO_1_27_DIGEST: "sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a"
 
   # --------------------------------------------------------------------------
   # Docker-in-Docker
   # --------------------------------------------------------------------------
-  # SHA256 of docker:29.10.1-dind
-  DOCKER_IMAGE: "docker@sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679"
+  # SHA256 of docker:29.10.2-dind
+  DOCKER_IMAGE: "docker@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c"
 
   # --------------------------------------------------------------------------
   # Linter Images
   # --------------------------------------------------------------------------
-  # SHA256 of golangci/golangci-lint:v2.15.0
-  GOLANGCI_LINT_IMAGE: "golangci/golangci-lint@sha256:fbfcfd12a6f8d7f1b97b3362ca80fc2a244d46863148c73cb88e7793af96c481"
+  # SHA256 of golangci/golangci-lint:v2.16.0
+  GOLANGCI_LINT_IMAGE: "golangci/golangci-lint@sha256:8e228091f8898f4c47250baee41ec2a45efe3a4e8d34872a3d041b05ce86ff93"
   # SHA256 of pipelinecomponents/yamllint:0.35.31
   YAMLLINT_IMAGE: "pipelinecomponents/yamllint@sha256:644191058411517e83dc0618c734a668dda774e1e4f9bc08e46a8893743910b1"
   # SHA256 of ghcr.io/igorshubovych/markdownlint-cli:v0.50.1
@@ -37,5 +38,5 @@ variables:
   SHELLCHECK_IMAGE: "koalaman/shellcheck@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149"
   # SHA256 of mvdan/shfmt:v3.15.0
   SHFMT_IMAGE: "mvdan/shfmt@sha256:4c931dbe323812524e4ca7bd8d845eca0733067ad89123d518d2a4aa5c886a25"
-  # SHA256 of mstruebing/editorconfig-checker:4.0.2
-  EDITORCONFIG_CHECKER_IMAGE: "mstruebing/editorconfig-checker@sha256:2ba6232bfa0058f72f5f7d7816711590aa764afab1542af30b3ecb4553587918"
+  # SHA256 of mstruebing/editorconfig-checker:4.1.0
+  EDITORCONFIG_CHECKER_IMAGE: "mstruebing/editorconfig-checker@sha256:497e2ac9684b4e4655b354931d2564b41444be894ec3b657e3df6e4d1fb69fe5"

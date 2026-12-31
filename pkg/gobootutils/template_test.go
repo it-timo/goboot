@@ -174,6 +174,29 @@ var _ = Describe("Template helpers (rendering)", func() {
 			})
 		})
 
+		It("renders successfully and preserves an existing legacy temp file", func() {
+			const templatePath = "collision.txt"
+
+			templateContents := []byte("Hello {{.Name}}")
+			userContents := []byte("user content")
+
+			tempPath := ".collision.txt.goboot-tmp"
+
+			Expect(gobootutils.WriteRootFile(root, templatePath, templateContents, 0o644)).To(Succeed())
+			Expect(gobootutils.WriteRootFile(root, tempPath, userContents, 0o644)).To(Succeed())
+
+			err := gobootutils.RenderTemplateToFile("collision", root, templatePath, struct{ Name string }{Name: worldName})
+			Expect(err).NotTo(HaveOccurred())
+
+			actualTemplate, err := os.ReadFile(filepath.Join(tempDir, templatePath))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(actualTemplate)).To(Equal("Hello World"))
+
+			actualUser, err := os.ReadFile(filepath.Join(tempDir, tempPath))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(actualUser).To(Equal(userContents))
+		})
+
 		Context("when rendering succeeds", func() {
 			It("does not leave a temporary file behind", func() {
 				file, err := root.Create("cleanup.txt")
@@ -190,8 +213,10 @@ var _ = Describe("Template helpers (rendering)", func() {
 				)
 				Expect(err).NotTo(HaveOccurred())
 
-				_, err = os.Stat(filepath.Join(tempDir, ".cleanup.txt.goboot-tmp"))
-				Expect(os.IsNotExist(err)).To(BeTrue())
+				entries, err := os.ReadDir(tempDir)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(entries).To(HaveLen(1))
+				Expect(entries[0].Name()).To(Equal("cleanup.txt"))
 			})
 
 			It("preserves the original file mode", func() {
@@ -227,11 +252,28 @@ var _ = Describe("Template helpers (rendering)", func() {
 		})
 	})
 
+	const templateValueKey = "Val"
+
+	Describe("shellQuote", func() {
+		DescribeTable("wraps values safely in POSIX single quotes",
+			func(input, expected string) {
+				result, err := gobootutils.ExecuteTemplateText("shellquote", "{{ shellQuote .Val }}", map[string]string{
+					templateValueKey: input,
+				})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result).To(Equal(expected))
+			},
+			Entry("simple command", "go test ./...", "'go test ./...'"),
+			Entry("embedded single quotes", "echo 'hello world'", `'echo '\''hello world'\'''`),
+			Entry("breakout attempt", "'; id; '", `''\''; id; '\'''`),
+		)
+	})
+
 	Describe("oneLine", func() {
 		It("converts newlines to spaces and trims surrounding whitespace", func() {
 			input := "  first line\r\nsecond line\nthird line  "
 			result, err := gobootutils.ExecuteTemplateText("oneline", "{{ oneLine .Val }}", map[string]string{
-				"Val": input,
+				templateValueKey: input,
 			})
 
 			Expect(err).NotTo(HaveOccurred())

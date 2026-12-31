@@ -19,17 +19,17 @@ const (
 // BaseReleaseConfig contains inputs for GoReleaser and provider release automation.
 type BaseReleaseConfig struct {
 	// SourcePath points to release templates.
-	SourcePath string   `yaml:"sourcePath"`
+	SourcePath string `yaml:"sourcePath"`
 	// BinaryName is the archive binary name.
-	BinaryName string   `yaml:"binaryName"`
+	BinaryName string `yaml:"binaryName"`
 	// MainPackage is the package GoReleaser builds.
-	MainPackage string   `yaml:"mainPackage"`
+	MainPackage string `yaml:"mainPackage"`
 	// Formats lists enabled archive formats.
-	Formats     []string `yaml:"formats"`
+	Formats []string `yaml:"formats"`
 	// ProjectName is the generated project identifier.
-	ProjectName string   `yaml:"-"`
+	ProjectName string `yaml:"-"`
 	// GitProvider selects the provider release template.
-	GitProvider string   `yaml:"-"`
+	GitProvider string `yaml:"-"`
 }
 
 func newBaseReleaseConfig(projectName string) *BaseReleaseConfig {
@@ -112,7 +112,9 @@ func (br *BaseReleaseConfig) validateBuildSettings() error {
 		return fmt.Errorf("invalid config: binaryName %q is not supported", br.BinaryName)
 	}
 
-	if strings.Contains(br.MainPackage, "..") || !dockerMainPackagePattern.MatchString(br.MainPackage) {
+	if strings.Contains(br.MainPackage, "..") ||
+		strings.Contains(br.MainPackage, "//") ||
+		!dockerMainPackagePattern.MatchString(br.MainPackage) {
 		return fmt.Errorf("invalid config: mainPackage %q is not supported", br.MainPackage)
 	}
 
@@ -122,7 +124,7 @@ func (br *BaseReleaseConfig) validateBuildSettings() error {
 func (br *BaseReleaseConfig) validateFormats() error {
 	seen := map[string]bool{}
 
-	for _, format := range br.Formats {
+	for index, format := range br.Formats {
 		format = strings.TrimSpace(format)
 		if format != releaseTarGzFormat && format != releaseZipFormat {
 			return fmt.Errorf("invalid config: format %q is not supported", format)
@@ -132,6 +134,7 @@ func (br *BaseReleaseConfig) validateFormats() error {
 			return fmt.Errorf("invalid config: duplicate format %q", format)
 		}
 
+		br.Formats[index] = format
 		seen[format] = true
 	}
 

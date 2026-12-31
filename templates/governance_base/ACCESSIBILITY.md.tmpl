@@ -1,0 +1,33 @@
+# Accessibility in {{.ProjectName}}
+
+We want people with disabilities and people who use assistive technology to
+be able to use this project, read its documentation, and contribute. When
+changing user-facing behavior or documentation, describe the accessibility
+checks you performed.
+
+## Supported environments
+
+{{if .Accessibility.SupportedEnvironments -}}
+{{range .Accessibility.SupportedEnvironments -}}
+- {{.}}
+{{end -}}
+{{else -}}
+The project has not yet published a list of supported accessibility environments.
+{{end}}
+## Known limitations
+
+{{if .Accessibility.KnownLimitations -}}
+{{range .Accessibility.KnownLimitations -}}
+- {{.}}
+{{end -}}
+{{else -}}
+The project has not yet documented known accessibility limitations.
+{{end}}
+## Report an accessibility barrier
+
+Contact {{.Accessibility.Contact}} to report a barrier or ask for help.
+
+Describe what you tried to do and what got in the way. Include the affected
+command or page and, if helpful, your operating system, terminal or browser,
+and assistive technology. Screenshots and recordings are optional. You can
+report a barrier without sharing a diagnosis or other personal information.

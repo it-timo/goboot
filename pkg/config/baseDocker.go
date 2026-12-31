@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/it-timo/goboot/pkg/goboottypes"
@@ -13,8 +14,8 @@ var (
 	dockerBinaryNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	dockerImageRefPattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*` +
 		`(?::[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?(?:@sha256:[A-Fa-f0-9]{64})?\z`)
-	dockerMainPackagePattern = regexp.MustCompile(`^(\.|./[A-Za-z0-9._/-]+)$`)
-	dockerPortPattern        = regexp.MustCompile(`^[0-9]+(:[0-9]+)?$`)
+	dockerMainPackagePattern = regexp.MustCompile(`^(\.|\./[A-Za-z0-9._/-]+)$`)
+	dockerPortPattern        = regexp.MustCompile(`^[0-9]{1,5}(:[0-9]{1,5})?$`)
 )
 
 // BaseDockerConfig contains inputs for containerization template generation.
@@ -115,7 +116,7 @@ func (bd *BaseDockerConfig) fillDefaults() {
 	bd.MainPackage = strings.TrimSpace(bd.MainPackage)
 
 	if strings.TrimSpace(bd.GoVersion) == "" {
-		bd.GoVersion = "1.27.4"
+		bd.GoVersion = "1.27.5"
 	}
 
 	if strings.TrimSpace(bd.RuntimeImage) == "" {
@@ -159,7 +160,7 @@ func (bd *BaseDockerConfig) validateFileList() error {
 	seen := make(map[string]struct{})
 	invalid := []string{}
 
-	for _, file := range bd.FileList {
+	for index, file := range bd.FileList {
 		trimmed := strings.TrimSpace(file)
 
 		err := validateDockerFileListEntry(trimmed, seen)
@@ -169,6 +170,7 @@ func (bd *BaseDockerConfig) validateFileList() error {
 			continue
 		}
 
+		bd.FileList[index] = trimmed
 		seen[trimmed] = struct{}{}
 	}
 
@@ -197,7 +199,12 @@ func validateDockerFileListEntry(entry string, seen map[string]struct{}) error {
 }
 
 func (bd *BaseDockerConfig) validatePorts() error {
-	for _, port := range bd.Ports {
+	const (
+		minDockerPort = 1
+		maxDockerPort = 65535
+	)
+
+	for index, port := range bd.Ports {
 		trimmed := strings.TrimSpace(port)
 		if trimmed == "" {
 			return errors.New("invalid config: ports contains empty string")
@@ -206,6 +213,15 @@ func (bd *BaseDockerConfig) validatePorts() error {
 		if !dockerPortPattern.MatchString(trimmed) {
 			return fmt.Errorf("invalid config: port %q is not supported", port)
 		}
+
+		for part := range strings.SplitSeq(trimmed, ":") {
+			value, err := strconv.Atoi(part)
+			if err != nil || value < minDockerPort || value > maxDockerPort {
+				return fmt.Errorf("invalid config: port %q must be between %d and %d", port, minDockerPort, maxDockerPort)
+			}
+		}
+
+		bd.Ports[index] = trimmed
 	}
 
 	return nil

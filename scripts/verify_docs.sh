@@ -6,6 +6,10 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 REQUIRED_DOCS=(
+  "doc/INVARIANTS.md"
+  "doc/CONTRACTS.md"
+  "doc/OPERATIONS.md"
+  "doc/TESTING.md"
   "doc/cli-config-contract.md"
   "doc/performance.md"
   "doc/regeneration.md"
@@ -18,6 +22,16 @@ REQUIRED_DOCS=(
 for relative_path in "${REQUIRED_DOCS[@]}"; do
   test -s "${REPO_ROOT}/${relative_path}"
   grep -q "$(basename "${relative_path}")" "${REPO_ROOT}/doc/README.md"
+done
+
+# Keep the stable guarantees and their regression rows paired.
+for guide in INVARIANTS TESTING; do
+  for id in GB-00{1..8}; do
+    if ! grep -Fq "| ${id} |" "${REPO_ROOT}/doc/${guide}.md"; then
+      echo "Missing ${id} row in doc/${guide}.md" >&2
+      exit 1
+    fi
+  done
 done
 
 if grep -R -n --include='*.md' 'pre-alpha' "${REPO_ROOT}/README.md" "${REPO_ROOT}/doc"; then

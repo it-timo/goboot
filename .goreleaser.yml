@@ -18,6 +18,16 @@ archives:
       - tar.gz
       - zip
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - NOTICE
+      - README.md
+      - CHANGELOG.md
+      - CODE_OF_CONDUCT.md
+      - ACCESSIBILITY.md
+      - configs/*.yml
+      - schemas/*
+      - templates/**/*
 checksum:
   name_template: checksums.txt
   algorithm: sha256

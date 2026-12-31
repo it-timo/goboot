@@ -1,0 +1,14 @@
+# {{.ProjectName}} behavioral invariants
+
+These checks apply to the `{{.Profile}}` scaffold. Keep the IDs stable when
+changing the CLI, configuration loader or service implementation.
+
+| ID | Guarantee | Observable check |
+| --- | --- | --- |
+| APP-001 | Help does not require a configuration file. | Run `--help` from an empty directory. Expect usage and exit 0. |
+| APP-002 | Invalid configuration stops execution before the service starts. | Supply an unknown YAML key or a missing file. Expect exit 1 and no service effects. |
+| APP-003 | An explicit configuration path takes precedence over the default. | Run with a valid `--config` path while the default is missing. Expect successful initialization. |
+
+Exercise the CLI in `cmd/{{.LowerProjectName}}` and the loader in `pkg/config`.
+For each new domain guarantee, identify the input, expected result and state
+that must survive failure. Record the corresponding regression test.

@@ -1,0 +1,16 @@
+# Testing {{.ProjectName}}
+
+Run `go test -count=1 ./...` at the module root. The `{{.Profile}}` profile
+uses {{if eq .UseStyle "ginkgo"}}Ginkgo suites with Gomega assertions{{else}}the Go standard library testing package{{end}}
+for this generated setup. Use the configured test command for CI parity.
+
+## Regression cases to implement
+
+| ID | Positive case | Negative or boundary case | Test location |
+| --- | --- | --- | --- |
+| APP-001 | Help exits successfully | Remove the default config before asking for help | `cmd/{{.LowerProjectName}}/main_test.go` |
+| APP-002 | Load valid YAML | Reject an unknown key and assert the service did not run | `pkg/config/{{.LowerProjectName}}_test.go` and CLI tests |
+| APP-003 | Supply a valid explicit path | Supply a missing explicit path while a valid default exists | `cmd/{{.LowerProjectName}}/main_test.go` |
+
+Use a temporary directory per case. Check exit status, output and filesystem
+effects separately. Replace the sample tests with assertions for your service.

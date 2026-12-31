@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify snapshot release archives, checksums, SBOMs, and an installed Linux binary.
+# Verify snapshot release archives, checksums, SBOMs, and generation from an extracted Linux bundle.
 
 set -euo pipefail
 
@@ -30,4 +30,13 @@ VERSION_OUTPUT="$("${TEMP_ROOT}/goboot" --version)"
 grep -q '^goboot ' <<<"${VERSION_OUTPUT}"
 "${TEMP_ROOT}/goboot" --help >/dev/null
 
-echo "Release archives, checksums, SBOMs, and installation passed."
+(
+  cd "${TEMP_ROOT}"
+  ./goboot --config ./configs/goboot.yml --validate
+  ./goboot --config ./configs/goboot.yml --skip-go-mod-tidy
+  test -s outputs/IntroProject/go.mod
+  test -s outputs/IntroProject/.gitlab-ci.yml
+  test -s outputs/IntroProject/.goboot-manifest.yml
+)
+
+echo "Release archives, checksums, SBOMs, and offline bundle generation passed."

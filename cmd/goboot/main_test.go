@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -17,9 +18,29 @@ import (
 	"github.com/rs/zerolog"
 )
 
+type failingWriter struct {
+	buf       bytes.Buffer
+	prefixLen int
+	err       error
+}
+
+func (w *failingWriter) Write(p []byte) (int, error) {
+	remaining := w.prefixLen - w.buf.Len()
+	if remaining > 0 {
+		n := min(len(p), remaining)
+		written, _ := w.buf.Write(p[:n])
+
+		return written, w.err
+	}
+
+	return 0, w.err
+}
+
 const (
 	generatedProjectName = "Generated"
 	standardProfile      = "standard"
+	testBinaryName       = "goboot"
+	argHelp              = "--help"
 )
 
 func withFakeGo() func() {
@@ -478,6 +499,51 @@ replace example.com/shared => ../shared
 		Expect(buffer.String()).To(ContainSubstring("dry run completed"))
 	})
 
+	DescribeTable("keeps existing user files unchanged during dependency tidy",
+		func(lockSnapshot bool, fakeGo string, wantError bool) {
+			defer withFakeGoScript(fakeGo)()
+
+			root := GinkgoT().TempDir()
+			stagedProject := filepath.Join(root, "staged")
+			targetProject := filepath.Join(root, generatedProjectName)
+
+			Expect(os.Mkdir(stagedProject, 0o755)).To(Succeed())
+			Expect(os.Mkdir(targetProject, 0o755)).To(Succeed())
+
+			goMod := []byte("module example.com/generated\n\ngo 1.21\n")
+			Expect(os.WriteFile(filepath.Join(stagedProject, goModFileName), goMod, 0o644)).To(Succeed())
+
+			userFile := filepath.Join(targetProject, "notes.txt")
+			userContents := []byte("original user content")
+			Expect(os.WriteFile(userFile, userContents, 0o644)).To(Succeed())
+
+			cfg := &config.GoBoot{ProjectName: generatedProjectName, Profile: standardProfile}
+			err := runStagedGoModTidy(
+				cfg, zerolog.Nop(), true, stagedProject, targetProject, regeneration.PolicyManaged, lockSnapshot,
+			)
+
+			if wantError {
+				Expect(err).To(MatchError(ContainSubstring("dependency view is missing go.mod after tidy")))
+			} else {
+				Expect(err).NotTo(HaveOccurred())
+				Expect(filepath.Join(root, "."+generatedProjectName+".goboot.lock")).NotTo(BeAnExistingFile())
+
+				sum, err := os.ReadFile(filepath.Join(stagedProject, goSumFileName))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(string(sum)).To(Equal("checksum"))
+			}
+
+			content, err := os.ReadFile(userFile)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(content).To(Equal(userContents))
+			Expect(filepath.Join(targetProject, goModFileName)).NotTo(BeAnExistingFile())
+			Expect(filepath.Join(targetProject, regeneration.ManifestFileName)).NotTo(BeAnExistingFile())
+		},
+		Entry("dry run with an existing user file", false,
+			"#!/usr/bin/env bash\nprintf changed > notes.txt\nprintf checksum > go.sum\n", false),
+		Entry("tidy unexpectedly removes go.mod", true, "#!/usr/bin/env bash\nrm go.mod\n", true),
+	)
+
 	It("rejects an invalid regeneration-policy override", func() {
 		tempDir := GinkgoT().TempDir()
 		configFile := filepath.Join(tempDir, "goboot.yml")
@@ -538,7 +604,7 @@ replace example.com/shared => ../shared
 			outputWriter = originalWriter
 		}()
 
-		err = run([]string{argConfig, configFile, argValidate, argOutput, "json"})
+		err = run([]string{argConfig, configFile, argValidate, argOutput, string(outputJSON)})
 		Expect(err).NotTo(HaveOccurred())
 
 		var result successResult
@@ -571,10 +637,29 @@ replace example.com/shared => ../shared
 			outputWriter = originalWriter
 		}()
 
-		err := run([]string{"--help"})
+		err := run([]string{argHelp})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(buffer.String()).To(ContainSubstring("Usage of goboot:"))
 		Expect(buffer.String()).To(ContainSubstring("-validate"))
+	})
+
+	It("prints JSON help when --output json is passed with --help", func() {
+		originalWriter := outputWriter
+		buffer := &bytes.Buffer{}
+
+		outputWriter = buffer
+		defer func() {
+			outputWriter = originalWriter
+		}()
+
+		err := run([]string{"--output", string(outputJSON), argHelp})
+		Expect(err).NotTo(HaveOccurred())
+
+		var payload successResult
+		Expect(json.Unmarshal(buffer.Bytes(), &payload)).To(Succeed())
+		Expect(payload.Status).To(Equal("success"))
+		Expect(payload.Operation).To(Equal(operationHelp))
+		Expect(payload.Message).To(ContainSubstring("Usage of goboot:"))
 	})
 
 	DescribeTable("assigns stable exit codes",
@@ -651,7 +736,7 @@ replace example.com/shared => ../shared
 			outputWriter = buf
 			exitCalled := false
 			exitFunc = func(code int) { exitCalled = true }
-			os.Args = []string{"goboot", argConfig, configFile}
+			os.Args = []string{testBinaryName, argConfig, configFile}
 
 			main()
 
@@ -674,7 +759,7 @@ replace example.com/shared => ../shared
 
 				exitFunc = func(code int) { exitCode = code }
 
-				os.Args = append([]string{"goboot"}, args...)
+				os.Args = append([]string{testBinaryName}, args...)
 
 				main()
 
@@ -708,6 +793,38 @@ replace example.com/shared => ../shared
 				exitUsage, categoryUsage, true),
 			Entry("output-like config path", []string{argConfig, "--output=json"},
 				exitConfig, categoryConfig, false),
+		)
+
+		DescribeTable("exits non-zero when writing JSON validation output fails",
+			func(prefixLen int) {
+				tempDir := GinkgoT().TempDir()
+				configFile := filepath.Join(tempDir, "goboot.yml")
+
+				yamlContent, err := loadTestFixtureWithVars("cmd_goboot/goboot/minimal.yml", map[string]string{
+					fixtureProjectName: "CliFull",
+					fixtureTargetDir:   filepath.Join(tempDir, "out"),
+				})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(os.WriteFile(configFile, yamlContent, 0o644)).To(Succeed())
+
+				writer := &failingWriter{
+					prefixLen: prefixLen,
+					err:       errors.New("no space left on device"),
+				}
+				outputWriter = writer
+
+				var exitCode int
+
+				exitFunc = func(code int) { exitCode = code }
+				os.Args = []string{testBinaryName, argConfig, configFile, argValidate, argOutput, string(outputJSON)}
+
+				main()
+
+				Expect(exitCode).To(Equal(exitInternal))
+				Expect(writer.buf.Len()).To(Equal(prefixLen))
+			},
+			Entry("immediate write failure", 0),
+			Entry("write failure after prefix", 8),
 		)
 	})
 })

@@ -30,6 +30,42 @@ issue when available, or arranging a private channel with a CODEOWNER. These
 templates do not enable provider settings or store private contact details in
 scaffold configuration.
 
+## Optional code of conduct
+
+Set `conductContact` to generate `CODE_OF_CONDUCT.md` and link to it from
+`CONTRIBUTING.md`. This works with any profile on GitHub or GitLab.
+
+```yaml
+conductContact: "conduct@example.org"
+```
+
+Use a monitored email alias or a private reporting form. The value is published
+in the generated policy, so supply contact instructions that can be shared
+publicly and keep credentials out of the config. Without this setting, goboot
+leaves independently maintained policies alone. Removing the setting from a
+project that already generated the policy follows the normal [regeneration
+rules](./regeneration.md).
+
+## Optional accessibility statement
+
+Set `accessibility.contact` to generate `ACCESSIBILITY.md` and link to it from
+`CONTRIBUTING.md`. This works with any profile on GitHub or GitLab. Add the
+environments your project supports and any known barriers or workarounds.
+Omitting those lists leaves the corresponding sections open for maintainers
+to update as they evaluate the project.
+
+```yaml
+accessibility:
+  contact: "accessibility@example.org"
+  supportedEnvironments:
+    - "Ubuntu and Windows terminals"
+  knownLimitations:
+    - "Screen reader compatibility is still being evaluated."
+```
+
+The contact is published in the generated statement. Use an issue tracker,
+monitored email alias, or reporting form you can share publicly.
+
 ## Provider output
 
 | Provider | Review template                              | Issue templates        |

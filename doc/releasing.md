@@ -25,12 +25,13 @@ keyless Sigstore bundles.
 ## Creating a Release
 
 Run the normal release gates, create an annotated semantic-version tag, and
-push the tag:
+push the tag. Replace the example version with the intended release version.
 
 ```bash
 make release_check
-git tag -a v0.2.1 -m "Release v0.2.1"
-git push origin v0.2.1
+tag=v1.0.0
+git tag -a "${tag}" -m "Release ${tag}"
+git push origin "${tag}"
 ```
 
 GitHub publishes through the repository `GITHUB_TOKEN`. GitLab requires a

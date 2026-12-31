@@ -107,7 +107,7 @@ Reasoning:
 - CI env vars: upper snake case.
 - Generated CI digest variable names replace dots in the configured version
   with underscores.
-  For Go `1.27.4`, the digest variable is `GO_1_27_4_DIGEST`.
+  For Go `1.27.5`, the digest variable is `GO_1_27_5_DIGEST`.
 - Generated output ordering must be deterministic:
   - sort enabled job files
   - stable include order

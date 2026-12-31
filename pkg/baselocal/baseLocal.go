@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/it-timo/goboot/pkg/config"
@@ -39,14 +40,12 @@ type scriptRegistry struct {
 // NewBaseLocal constructs BaseLocal for a target directory.
 func NewBaseLocal(targetDir string) *BaseLocal {
 	return &BaseLocal{
-		targetDir: targetDir,
-		log:       zerolog.Nop(),
-		scriptRegistry: scriptRegistry{
-			MakeScripts:   make(map[string][]string),
-			TaskScripts:   make(map[string][]string),
-			CommitScripts: make(map[string][]string),
-			ScriptFiles:   make(map[string][]string),
-		},
+		targetDir:     targetDir,
+		log:           zerolog.Nop(),
+		MakeScripts:   make(map[string][]string),
+		TaskScripts:   make(map[string][]string),
+		CommitScripts: make(map[string][]string),
+		ScriptFiles:   make(map[string][]string),
 	}
 }
 
@@ -78,6 +77,15 @@ func (b *BaseLocal) SetConfig(cfg config.ServiceConfig) error {
 	err = gobootutils.ComparePaths(b.cfg.SourcePath, filepath.Join(b.targetDir, b.cfg.ProjectName), true)
 	if err != nil {
 		return fmt.Errorf("failed path comparison of src and project root: %w", err)
+	}
+
+	err = gobootutils.EnforceTemplateSourceLimits(
+		b.cfg.SourcePath,
+		goboottypes.MaxTemplateSourceFiles,
+		goboottypes.MaxTemplateSourceBytes,
+	)
+	if err != nil {
+		return fmt.Errorf("failed template source guardrails for base_local: %w", err)
 	}
 
 	return nil
@@ -125,21 +133,21 @@ func (b *BaseLocal) RegisterLines(name string, lines []string) error {
 				return fmt.Errorf("service %q already registered in make", name)
 			}
 
-			b.MakeScripts[name] = append([]string(nil), lines...)
+			b.MakeScripts[name] = slices.Clone(lines)
 		case goboottypes.ScriptNameTask:
 			_, exist := b.TaskScripts[name]
 			if exist {
 				return fmt.Errorf("service %q already registered in task", name)
 			}
 
-			b.TaskScripts[name] = append([]string(nil), lines...)
+			b.TaskScripts[name] = slices.Clone(lines)
 		case goboottypes.ScriptNameCommit:
 			_, exist := b.CommitScripts[name]
 			if exist {
 				return fmt.Errorf("service %q already registered in commit", name)
 			}
 
-			b.CommitScripts[name] = append([]string(nil), lines...)
+			b.CommitScripts[name] = slices.Clone(lines)
 		default: // do nothing if no script files are not enabled.
 		}
 	}
@@ -160,7 +168,7 @@ func (b *BaseLocal) RegisterFile(name string, lines []string) error {
 				return fmt.Errorf("file %q already registered in scripts", name)
 			}
 
-			b.ScriptFiles[name] = append([]string(nil), lines...)
+			b.ScriptFiles[name] = slices.Clone(lines)
 		default: // Skip unknown or disabled script directory entries.
 		}
 	}

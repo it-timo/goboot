@@ -37,8 +37,9 @@ var _ = Describe("BaseReleaseConfig", func() {
 			baseRelease.GitProvider = goboottypes.GitProviderGitLab
 			baseRelease.BinaryName = "custom-cli"
 			baseRelease.MainPackage = "./cmd/custom"
-			baseRelease.Formats = []string{releaseZipFormat}
+			baseRelease.Formats = []string{" " + releaseZipFormat + " "}
 			Expect(baseRelease.Validate()).To(Succeed())
+			Expect(baseRelease.Formats).To(Equal([]string{releaseZipFormat}))
 		})
 	})
 
@@ -50,6 +51,10 @@ var _ = Describe("BaseReleaseConfig", func() {
 
 		It("rejects unsafe package input", func() {
 			baseRelease.MainPackage = "./cmd/app; echo bad"
+			Expect(baseRelease.Validate()).NotTo(Succeed())
+			baseRelease.MainPackage = "./cmd//app"
+			Expect(baseRelease.Validate()).NotTo(Succeed())
+			baseRelease.MainPackage = ".x/cmd/app"
 			Expect(baseRelease.Validate()).NotTo(Succeed())
 		})
 

@@ -152,7 +152,7 @@ generate_project_case() {
   write_base_logger_config "${base_logger_cfg}" "${logger_type}"
   write_goboot_config "${goboot_cfg}" "${project_name}" "${git_provider}" "${base_test_cfg}" "${base_logger_cfg}" "${OUTPUT_DIR}"
 
-  run_step "Generate ${project_name} (${test_style}, ${logger_type}, ${git_provider})" "go run cmd/goboot/main.go --config '${goboot_cfg}'"
+  run_step "Generate ${project_name} (${test_style}, ${logger_type}, ${git_provider})" "go run ./cmd/goboot --config '${goboot_cfg}'"
 }
 
 validate_project_case() {

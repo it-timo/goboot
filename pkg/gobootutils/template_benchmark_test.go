@@ -35,7 +35,6 @@ func BenchmarkExecuteTemplateText(benchmark *testing.B) {
 			}
 
 			benchmark.ReportAllocs()
-			benchmark.ResetTimer()
 
 			for benchmark.Loop() {
 				rendered, err := gobootutils.ExecuteTemplateText("benchmark", rawTemplate, data)
@@ -65,7 +64,6 @@ func BenchmarkRenderTemplateToFile(benchmark *testing.B) {
 	data := templateBenchmarkData{Name: testProjectName, Command: "go test ./..."}
 
 	benchmark.ReportAllocs()
-	benchmark.ResetTimer()
 
 	for benchmark.Loop() {
 		if writeErr := gobootutils.WriteRootFile(root, "benchmark.txt", []byte(rawTemplate), 0o600); writeErr != nil {
@@ -85,8 +83,6 @@ func BenchmarkLargeProjectRendering(benchmark *testing.B) {
 	data := templateBenchmarkData{Name: "service", Command: "go test -race ./..."}
 
 	benchmark.ReportAllocs()
-	benchmark.ReportMetric(templateCount, "templates/op")
-	benchmark.ResetTimer()
 
 	for benchmark.Loop() {
 		generatedBytes := 0
@@ -102,4 +98,6 @@ func BenchmarkLargeProjectRendering(benchmark *testing.B) {
 
 		runtime.KeepAlive(generatedBytes)
 	}
+
+	benchmark.ReportMetric(templateCount, "templates/op")
 }
